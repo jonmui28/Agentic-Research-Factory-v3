@@ -1,0 +1,19 @@
+[project]
+experiment_id = "{{EXPERIMENT_ID}}"
+framework_version = "{{FRAMEWORK_VERSION}}"
+
+[measurement]
+command = ["{python}", "measurement.py", "{request}", "{response}"]
+timeout_seconds = 60
+# List any additional project-local code or data files imported by measurement.py.
+source_files = []
+
+[mlflow]
+tracking_uri = "http://127.0.0.1:5002"
+experiment_name = "{{PROJECT_NAME}}"
+
+# Enable per-problem GitHub experiment issues by filling in these settings.
+# For campaigns, also set authority.github_writes = true before approval.
+# [experiment_tracking]
+# repository = "owner/problem-repo"
+# mlflow_url = "http://127.0.0.1:5002"

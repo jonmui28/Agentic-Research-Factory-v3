@@ -1,0 +1,20 @@
+# {{PROJECT_NAME}} research problem
+
+This is an independent problem repository for Agentic Research Factory {{FRAMEWORK_VERSION}}.
+Its experiment ID is `{{EXPERIMENT_ID}}`. The factory version is pinned in
+`research-factory.toml` and `campaigns/charter.json`.
+
+Implement one measurement in `measurement.py`. It accepts request and response
+JSON paths. The generated stub refuses to run until replaced. Set the actual
+input bounds, objective, observations, budget, and policy in the charter.
+
+```powershell
+research-factory campaign validate --charter campaigns/charter.json
+research-factory campaign status --charter campaigns/charter.json
+research-factory campaign approve --charter campaigns/charter.json
+research-factory campaign run --charter campaigns/charter.json --max-steps 1
+```
+
+Approval pins the charter, measurement script, configuration, and initial
+dataset. Each step logs its decision, request, result, and MLflow run. Keep
+research methods here and shared runner changes in the factory repository.
