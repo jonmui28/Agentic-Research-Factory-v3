@@ -130,6 +130,25 @@ evidence or reference contents to the configured model. The CLI runs from a
 temporary directory with shell and web search disabled. For a blind
 evaluation, keep the simulator formula out of the supplied evidence.
 
+### Review the calculations behind a finding
+
+Follow-up collection checks the staged compute.py against the job fingerprint.
+The final role packet includes this source text, its SHA-256 and the associated
+measurement ID under `context.follow_up.analysis_script`. The repair path uses
+the repaired job. This sends the script to the configured model roles with the
+evidence. Keep credentials, identifying records and machine settings outside
+measurement scripts. The data file itself stays outside this source attachment.
+Replays can supply earlier programs in `context.analysis_scripts` with their
+evidence IDs. The replay coordinator is responsible for verifying provenance.
+
+The analyst compares requested quantities with reported outputs. The reviewer
+checks failures, labels and consequential calculation steps. The proposer
+weighs a focused correction against a new experiment. A source inspection can
+explain why an output went missing. Numerical validation still requires an
+approved run. A final review with no measurements left reports unresolved
+items and preserves independently supported findings. When a design has
+already used one pass of revisions, the workflow can still reject the record.
+
 ## Summarize a project and generate figures
 
 Run the summarizer from the problem repository or point it to the problem

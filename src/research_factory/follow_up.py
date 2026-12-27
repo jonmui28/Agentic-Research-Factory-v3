@@ -273,17 +273,18 @@ def _checked_job(proposal, folder, job):
         raise ValueError("The approved job inputs differ from the prepared decision or design.")
     key = hashlib.sha256(json.dumps(fingerprint, sort_keys=True).encode()).hexdigest()[:16]
     result = job / f"locust-{plan['plan_id']}-{key}" / "results.json"
-    return snapshot, record, decision, binding, identifier, result
+    return snapshot, record, decision, binding, identifier, result, fingerprint["inputs"]["compute.py"]
 
 
 def finish(proposal, folder):
     job = folder / "job-repair"
     if not (job / "job.json").is_file():
         job = folder / "job"
-    snapshot, record, decision, binding, identifier, result = _checked_job(proposal, folder, job)
+    snapshot, record, decision, binding, identifier, result, script_hash = _checked_job(proposal, folder, job)
     locust_python.command(argparse.Namespace(job=job / "job.json", ssh_profile=job / "profile.json", locust_action="run"))
     return _finish_result(snapshot, record, decision, folder, result, identifier, binding.get("baseline_checks"),
-                          binding.get("scientific_verification"), _saved_handoff(folder, binding))
+                          binding.get("scientific_verification"), _saved_handoff(folder, binding),
+                          script=_review_source(job / "compute.py", identifier, script_hash))
 
 
 def _saved_handoff(folder, binding):
@@ -295,7 +296,7 @@ def _saved_handoff(folder, binding):
 
 def repair(proposal, folder):
     first = folder / "job"
-    _, _, _, binding, _, result = _checked_job(proposal, folder, first)
+    _, _, _, binding, _, result, _ = _checked_job(proposal, folder, first)
     if not result.is_file() or not ({"scientific_verification", "csv_schema", "analysis_contract_sha256"} & binding.keys()):
         raise ValueError("A repair needs a collected verification or CSV result from the first approved job.")
     manifest, _, _, fingerprint = locust_python._read_job(first / "job.json", first / "profile.json")
@@ -355,7 +356,16 @@ def draft_repair(script, design, failure, trace_path, *, csv_contract=None, hand
     return corrected
 
 
-def _finish_result(snapshot, record, decision, folder, result, identifier, checks, verification=None, handoff=None):
+def _review_source(path: Path, evidence_id: str, expected_hash: str) -> dict:
+    """Bind read-only source text for inspection to the exact staged script."""
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected_hash:
+        raise ValueError("The staged analysis script changed during collection.")
+    return {"evidence_id": evidence_id, "sha256": expected_hash, "source": data.decode("utf-8-sig")}
+
+
+def _finish_result(snapshot, record, decision, folder, result, identifier, checks, verification=None, handoff=None,
+                   *, script=None):
     if result.stat().st_size > 65536:
         raise ValueError("The follow-up result exceeds the analysis evidence limit.")
     output = _read(result)
@@ -386,12 +396,15 @@ def _finish_result(snapshot, record, decision, folder, result, identifier, check
     evidence_path = folder / "final-evidence.json"
     payload = snapshot.model_dump(mode="json")
     payload.update(source="replay", remaining_measurements=0, actions=[])
+
     payload["context"]["follow_up"] = {
         "previous_analysis": record["analysis"], "decision": decision,
         "instruction": "Assess the original question using the cited prior measurements and the follow-up result. "
                        "Explain which conclusions changed or remain unresolved. The follow-up reused the same data "
                        "and supplies zero independent new observations. The compute budget is exhausted.",
     }
+    if script is not None:
+        payload["context"]["follow_up"]["analysis_script"] = script
     if handoff is not None:
         payload["context"]["follow_up"]["analysis_contract"] = handoff
     if any(item["id"] == identifier for item in payload["evidence"]):

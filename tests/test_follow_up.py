@@ -140,6 +140,15 @@ def test_baseline_gate_blocks_synthesis(example, monkeypatch, baseline):
     assert not (folder / "final-evidence.json").exists()
 
 
+def test_collection_rejects_changed_source(tmp_path):
+    script = tmp_path / "compute.py"
+    script.write_bytes(b"print(1)")
+    before = hashlib.sha256(script.read_bytes()).hexdigest()
+    script.write_bytes(b"print(2)")
+    with pytest.raises(ValueError, match="changed during collection"):
+        follow_up._review_source(script, "measurement1", before)
+
+
 def test_follow_up_reuses_collected_result_and_exhausts_budget(example, monkeypatch):
     proposal, data, profile, folder = example
     follow_up.prepare(proposal, data, "One column", profile, folder, checks=CHECKS)
@@ -151,6 +160,11 @@ def test_follow_up_reuses_collected_result_and_exhausts_budget(example, monkeypa
         assert evidence.remaining_measurements == 0 and not evidence.actions
         assert [item.id for item in evidence.evidence] == ["before", plan["plan_id"]]
         assert evidence.evidence[-1].details["baseline_checks"]["status"] == "passed"
+        script = evidence.context["follow_up"]["analysis_script"]
+        assert script["evidence_id"] == plan["plan_id"]
+        expected = (folder / "job" / "compute.py").read_bytes()
+        assert script["source"] == expected.decode("utf-8-sig")
+        assert script["sha256"] == hashlib.sha256(expected).hexdigest()
         final = {"status": "ready_for_review", "snapshot_sha256": proposals._digest(evidence)}
         path = root / "first" / "proposal.json"
         path.parent.mkdir(parents=True)
