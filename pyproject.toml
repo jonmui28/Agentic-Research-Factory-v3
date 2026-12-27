@@ -19,7 +19,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+windows-tracking = ["pywin32>=306; sys_platform == 'win32'", "mlflow>=3.19,<4"]
 test = ["pytest>=8,<10"]
+
+[project.entry-points."mlflow.request_auth_provider"]
+research-factory-windows = "research_factory.mlflow_auth:FactoryAuth"
 
 [project.scripts]
 research-factory = "research_factory.cli:main"

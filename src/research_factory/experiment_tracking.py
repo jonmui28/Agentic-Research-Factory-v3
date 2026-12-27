@@ -19,7 +19,7 @@ from .approval import sha256_file
 from .experiment_source import campaign_sources, exact_plan_sources, save_source_archive, time_label, utc_time
 from .github import github_cli, publication_sidecar
 from .report_numbering import clean_title, numbered_body, recorded_number, reserve_number, write_report
-from .tracking import get_run, project_tracking, recorded_client
+from .tracking import get_run, installation_uri, project_tracking, recorded_client
 
 
 LABEL = "experiment"
@@ -172,7 +172,10 @@ def _publish(root: Path, config: ExperimentTracking, state: Path, key: str, titl
         data["title"] = title
     if source is not None:
         archive = save_source_archive(repository, number, key, source.started, source.files) if source.started else None
-        if archive:
+        host = installation_uri()
+        if archive and host and source.run_url.startswith(host + "/"):
+            summary = f"{summary.rstrip()}\n\n- Source archive retained locally under the hosted metrics-only policy."
+        elif archive:
             relative = archive.relative_to(repository).as_posix()
             checksum = sha256_file(archive)
             if previous_receipt and previous_receipt.get("source_archive") and (

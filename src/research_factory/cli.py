@@ -198,6 +198,7 @@ def _plugins_command(args: argparse.Namespace) -> int:
 
 def _benchmark_command(args: argparse.Namespace) -> int:
     from .benchmarking import run_known_surface_benchmark
+    from .measurement_tracking import publish_benchmark
 
     report = run_known_surface_benchmark(
         seeds=args.seeds,
@@ -213,6 +214,7 @@ def _benchmark_command(args: argparse.Namespace) -> int:
         print(f"Benchmark report saved: {output}")
     else:
         print(rendered, end="")
+    publish_benchmark(report)
     return 0
 
 

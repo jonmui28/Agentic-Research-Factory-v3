@@ -165,16 +165,32 @@ def test_follow_up_reuses_collected_result_and_exhausts_budget(example, monkeypa
         expected = (folder / "job" / "compute.py").read_bytes()
         assert script["source"] == expected.decode("utf-8-sig")
         assert script["sha256"] == hashlib.sha256(expected).hexdigest()
-        final = {"status": "ready_for_review", "snapshot_sha256": proposals._digest(evidence)}
+        final = {"status": "ready_for_review", "snapshot_sha256": proposals._digest(evidence),
+                 "analysis_review": {"verdict": "accept"}}
         path = root / "first" / "proposal.json"
         path.parent.mkdir(parents=True)
         save_role_record(path, final)
         return path, final
 
+    (folder.parent / "research-factory.toml").write_text("[project]\n")
+    published = []
+
+    def upload(root, series, result, receipt, review):
+        assert root == folder.parent
+        assert receipt.name == "_receipt.json" and result.name == "results.json"
+        assert review == {"verdict": "accept"}
+        published.append(series)
+        if len(published) == 1:
+            raise RuntimeError("temporary outage")
+        return "saved-run"
+
+    monkeypatch.setattr(follow_up, "publish_reviewed_result", upload)
     monkeypatch.setattr(proposals, "propose", finish_analysis)
-    assert follow_up.finish(proposal, folder) == 0
+    with pytest.raises(RuntimeError, match="temporary outage"):
+        follow_up.finish(proposal, folder)
     monkeypatch.setattr(proposals, "propose", lambda *args: pytest.fail("Repeated an accepted final analysis"))
     assert follow_up.finish(proposal, folder) == 0
+    assert len(published) == 2 and published[0] == published[1]
 
 
 def test_failed_scientific_check_blocks_analysis_and_grants_one_approved_repair(example, monkeypatch):

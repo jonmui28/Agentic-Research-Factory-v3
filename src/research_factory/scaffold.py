@@ -12,6 +12,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from . import __version__
+from .tracking import default_tracking_uri
 from .github import _setup_command, push_new_repository
 
 
@@ -83,6 +84,7 @@ def init_problem(
     package = f"{slug.replace('-', '_')}_problem"
     replacements = {
         "{{PROJECT_NAME}}": name,
+        "{{MLFLOW_URI}}": json.dumps(default_tracking_uri()),
         "{{PROJECT_SLUG}}": slug,
         "{{PACKAGE_NAME}}": package,
         "{{EXPERIMENT_ID}}": experiment_id,
@@ -132,7 +134,7 @@ def publish_scaffold(root: Path, repository: str, visibility: str) -> str:
     config = root / "research-factory.toml"
     with config.open("a", encoding="utf-8") as handle:
         handle.write(f'\n[experiment_tracking]\nrepository = {json.dumps(repository)}\n'
-                     'mlflow_url = "http://127.0.0.1:5002"\n')
+                     f'mlflow_url = {json.dumps(default_tracking_uri())}\n')
     charter_path = root / "campaigns" / "charter.json"
     charter = json.loads(charter_path.read_text(encoding="utf-8"))
     charter["authority"]["github_writes"] = True

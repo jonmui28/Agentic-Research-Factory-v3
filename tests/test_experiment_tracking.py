@@ -19,7 +19,35 @@ from research_factory.experiment_tracking import (
 
 
 class ExperimentTrackingTests(unittest.TestCase):
-    def test_init_problem_provisions_github_unless_local_only(self):
+    def test_hosted_installation_sets_project_and_ui_without_credentials(self):
+        import tomllib
+
+        from research_factory.tracking import installation_uri, project_tracking
+
+        with tempfile.TemporaryDirectory() as temp, patch("research_factory.tracking.sys.prefix", temp):
+            settings = Path(temp) / "research-factory-mlflow.toml"
+            settings.write_text('tracking_uri = "https://tracking.example.org/"', encoding="utf-8")
+            root = Path(temp) / "Hosted"
+            args = build_parser().parse_args(["init-problem", "Hosted", "--parent-dir", temp, "--visibility", "private"])
+            with patch("research_factory.cli.authenticated_owner", return_value="owner"), patch(
+                "research_factory.scaffold._setup_command"
+            ), patch("research_factory.scaffold.push_new_repository", return_value="https://github.com/owner/Hosted"):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(args.handler(args), 0)
+            shared = project_tracking(root)
+            self.assertEqual(shared.uri, "https://tracking.example.org")
+            self.assertEqual(shared.experiment_name, "Hosted")
+            self.assertEqual(load_tracking(root).mlflow_url, shared.uri)
+            config = tomllib.loads((root / "research-factory.toml").read_text(encoding="utf-8"))
+            self.assertEqual(set(config["mlflow"]), {"tracking_uri", "experiment_name"})
+            for uri in ("https://user:password@tracking.example.org", "http://tracking.example.org",
+                        "https://tracking.example.org/#/?workspace=default"):
+                settings.write_text(f'tracking_uri = "{uri}"', encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    installation_uri()
+
+    @patch("research_factory.tracking.installation_uri", return_value=None)
+    def test_init_problem_provisions_github_unless_local_only(self, _installation_uri):
         variants = [([], "public"), (["--visibility", "private"], "private"), (["--local-only"], None)]
         for flags, visibility in variants:
             with self.subTest(flags=flags), tempfile.TemporaryDirectory() as temp:

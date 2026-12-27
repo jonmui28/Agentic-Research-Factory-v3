@@ -42,7 +42,7 @@ and code files declared in `measurement.source_files`. Exact-plan runs package
 the fingerprinted project plugin code. Raw datasets and experiment results
 remain in their existing local and MLflow records.
 
-The issue shows the local repository path and the ZIP checksum and links to
+For stores accepting source artifacts, the issue shows the repository path, checksum and a link to
 the MLflow run, where the same ZIP is available in `experiment_source/`. The
 ZIP is ready to commit alongside the experiment Markdown in the problem
 repository. Publication retries reuse the same issue and archive name. If
@@ -81,6 +81,60 @@ Relative figure and document links are rebased in the copy. Keep the index,
 numbered report and linked figures together when committing to GitHub.
 Do not assign new numbers to administrative summaries, turn a failed start
 into a success, or number separate arms as independent experiments.
+
+## Automatic uploads to the configured hosted server
+
+V3 reads the server address from this installation's settings. In that environment,
+new problems use the hosted URI at initialization. Existing plans still use their
+recorded project configurations. The configured host receives the following
+outputs in addition to MLflow run identifiers, status and integrity metadata.
+
+| Workflow | Trigger | Hosted payload |
+| --- | --- | --- |
+| Approved plan, local campaign, SSH campaign | Run logging or verified worker import | Numerical measurements and diagnostics |
+| Factory benchmark CLI | Report rendered or written | Mean and median final regret and target hit rate per policy |
+| Reviewed Locust measurement | Accepted analysis with a matching receipt | Numeric observations and a receipt containing job ID, Python version and result checksum |
+
+For `follow-up finish`, place the output folder inside the problem that owns
+the measurement. The nearest `research-factory.toml` determines the destination.
+The follow-up publisher requires an explicit match to the installation server.
+It verifies review, measurement, receipt and scientific checks before upload.
+Retry `finish` after a tracking outage. V3 uses the saved accepted analysis and
+looks up a finished run by experiment, series and result digest. An active
+export blocks another sequential attempt. A failed export can be retried.
+
+Custom study coordinators can call `research_factory.measurement_tracking.publish_reviewed_result`
+at the same point, passing the project root, series identifier, result and receipt
+paths, independent review and round number. This is the same publisher used by
+the alloy studies. The standalone Python benchmark calculation remains offline.
+Local stores and worker staging retain full artifacts. On this host the automatic
+paths keep reports, scripts, logs, input datasets and source archives local.
+Previously published MLflow artifacts and separately authorized GitHub publishing
+follow their existing retention and access settings.
+
+## Hosted tracking in one v3 environment
+
+Set the default for newly scaffolded problems by creating
+`research-factory-mlflow.toml` beside the virtual environment's `pyvenv.cfg`.
+Use the server origin only. The workspace selector in the browser is a UI fragment.
+
+```toml
+tracking_uri = "https://tracking.example.org"
+```
+
+New problems and their experiment links use this URL. The factory client
+selects the default workspace. Configure MLflow credentials on the coordinator.
+For Windows Basic authentication, install the factory with its Windows tracking
+extra and save a Generic Credential whose target is `MLflow:https://tracking.example.org`.
+The MLflow authentication provider matches the configured HTTPS origin before
+looking up credentials. Keep the password out of project files and job profiles.
+When rotating credentials, update that Windows credential.
+
+Explicit project destinations and historical run addresses are preserved.
+To opt in an existing problem, set its MLflow tracking URI and UI base
+before approving the next plan. A worker's private scratch database is
+collected by the coordinator. Standalone scripts must invoke the tracking
+client to publish their own results.
 
 ## Start the shared MLflow server
 

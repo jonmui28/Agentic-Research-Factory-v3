@@ -9,6 +9,7 @@ import shutil
 
 from . import analysis_contract, baseline_checks, csv_schema, locust_python, planning, proposals, scientific_verification
 from .approval import sha256_file
+from .measurement_tracking import publish_reviewed_result
 from .model_roles import invoke_role, save_role_record
 from .quantitative_checks import calculation_digest
 from .role_contracts import Decision, ResearchRequest
@@ -427,10 +428,20 @@ def _finish_result(snapshot, record, decision, folder, result, identifier, check
     for path in sorted((folder / "final").glob("*/proposal.json")):
         final = _read(path)
         if final["snapshot_sha256"] == digest and final["status"] == "ready_for_review":
-            print(json.dumps({"status": final["status"], "record": str(path)}, indent=2))
-            return 0
-    path, final = proposals.propose(lambda: evidence, folder / "final")
-    print(json.dumps({"status": final["status"], "record": str(path)}, indent=2))
+            break
+    else:
+        path, final = proposals.propose(lambda: evidence, folder / "final")
+    summary = {"status": final["status"], "record": str(path)}
+    review = final.get("analysis_review", {})
+    if final["status"] == "ready_for_review" and review.get("verdict") == "accept":
+        # A retry reuses the approved record, including after a tracking outage.
+        for root in folder.resolve().parents:
+            if (root / "research-factory.toml").is_file():
+                run_id = publish_reviewed_result(root, identifier, result, result.with_name("_receipt.json"), review)
+                if run_id:
+                    summary["mlflow_run_id"] = run_id
+                break
+    print(json.dumps(summary, indent=2))
     return 0 if final["status"] == "ready_for_review" else 2
 
 

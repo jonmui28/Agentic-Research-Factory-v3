@@ -36,6 +36,22 @@ def _http_uri(value: Any) -> str:
     return value.rstrip("/")
 
 
+def installation_uri() -> str | None:
+    """Defaults belong to this factory virtual environment, never to the agent or a job."""
+    path = Path(sys.prefix) / "research-factory-mlflow.toml"
+    if not path.is_file():
+        return None
+    settings = tomllib.loads(path.read_text(encoding="utf-8"))
+    uri = _http_uri(settings.get("tracking_uri"))
+    if urlsplit(uri).scheme != "https" or urlsplit(uri).path:
+        raise ValueError("Use a bare HTTPS origin for hosted factory tracking.")
+    return uri
+
+
+def default_tracking_uri() -> str:
+    return installation_uri() or f"http://127.0.0.1:{DEFAULT_PORT}"
+
+
 def shared_settings(config: dict) -> SharedTracking | None:
     settings = config.get("mlflow")
     if settings is None:
@@ -60,6 +76,13 @@ def _sqlite_uri(path: Path) -> str:
 def _mlflow_client(uri: str):
     from mlflow import MlflowClient
 
+    if uri == installation_uri():
+        from mlflow import set_workspace
+        from mlflow.environment_variables import MLFLOW_TRACKING_AUTH
+
+        set_workspace("default")
+        if sys.platform == "win32" and not MLFLOW_TRACKING_AUTH.get():
+            MLFLOW_TRACKING_AUTH.set("research-factory-windows")
     return MlflowClient(tracking_uri=uri)
 
 
@@ -68,7 +91,7 @@ def _assert_server(uri: str) -> None:
         with urlopen(f"{uri}/health", timeout=3):
             pass
     except OSError as error:
-        raise RuntimeError(f"Shared MLflow is unavailable at {uri}. Start research-factory tracking serve.") from error
+        raise RuntimeError(f"Shared MLflow is unavailable at {uri}. Check the server and network access.") from error
 
 
 def recorded_client(root: Path, remote_uri: str | None):
@@ -98,19 +121,26 @@ class TrackedRun:
     remote_uri: str | None
     _client: Any
 
+    @property
+    def metrics_only(self) -> bool:
+        return bool(self.remote_uri and self.remote_uri == installation_uri())
+
     def log_parameters(self, parameters: dict[str, Any]) -> None:
-        for key, value in parameters.items():
-            self._client.log_param(self.run_id, key, value)
+        if not self.metrics_only:
+            for key, value in parameters.items():
+                self._client.log_param(self.run_id, key, value)
 
     def log_metrics(self, metrics: dict[str, float]) -> None:
         for key, value in metrics.items():
             self._client.log_metric(self.run_id, key, value)
 
     def log_artifacts(self, path: Path) -> None:
-        self._client.log_artifacts(self.run_id, str(path))
+        if not self.metrics_only:
+            self._client.log_artifacts(self.run_id, str(path))
 
     def log_artifact(self, path: Path, artifact_path: str | None = None) -> None:
-        self._client.log_artifact(self.run_id, str(path), artifact_path)
+        if not self.metrics_only:
+            self._client.log_artifact(self.run_id, str(path), artifact_path)
 
     def set_tags(self, tags: dict[str, str]) -> None:
         for key, value in tags.items():
@@ -123,6 +153,10 @@ class TrackingExperiment:
     experiment_id: str
     problem_id: str
     remote_uri: str | None
+
+    @property
+    def metrics_only(self) -> bool:
+        return bool(self.remote_uri and self.remote_uri == installation_uri())
 
     def _terminate(self, run_id: str, status: str) -> None:
         # The MLflow client prints links with emoji on HTTP runs. Keep CLI JSON
@@ -153,10 +187,13 @@ class TrackingExperiment:
 
 
 def prepare_tracking(root: Path, study_id: str, *, exact_plan: bool = False,
-                     private: bool = False) -> TrackingExperiment:
+                     private: bool = False, shared: SharedTracking | None = None) -> TrackingExperiment:
     from mlflow.exceptions import MlflowException
 
-    shared = None if private else project_tracking(root)
+    if private and shared is not None:
+        raise ValueError("A private worker cannot use a shared experiment.")
+    if not private and shared is None:
+        shared = project_tracking(root)
     if shared:
         uri = shared.uri
         _assert_server(uri)

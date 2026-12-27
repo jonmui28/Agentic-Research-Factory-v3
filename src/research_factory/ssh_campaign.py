@@ -191,13 +191,15 @@ def _import_runs(staged: Path, root: Path, charter: dict, events: list[dict], wo
             raise ValueError("Worker MLflow run was imported more than once.")
         run = recorded[0] if recorded else destination.create_run(
             experiment.experiment_id, start_time=original["start"], run_name=original["name"],
-            tags={**original["tags"], "remote_run_id": original_id, "remote_host": worker["host"],
+            tags={**original["tags"], "remote_run_id": original_id,
+                  **({} if experiment.metrics_only else {"remote_host": worker["host"]}),
                   "slurm_job_id": worker["slurm_job_id"], "problem_id": experiment.problem_id},
         )
         run_id = run.info.run_id
         if run.info.status != "FINISHED":
-            for key, value in original["params"].items():
-                destination.log_param(run_id, key, value)
+            if not experiment.metrics_only:
+                for key, value in original["params"].items():
+                    destination.log_param(run_id, key, value)
             metrics = []
             for key, history in original["metrics"].items():
                 previous = {(m.timestamp, m.step, m.value) for m in destination.get_metric_history(run_id, key)}
@@ -213,7 +215,8 @@ def _import_runs(staged: Path, root: Path, charter: dict, events: list[dict], wo
             directory = staged / "mlflow" / "artifacts" / relative
             if not directory.is_dir():
                 raise ValueError("Worker artifact directory is missing.")
-            destination.log_artifacts(run_id, str(directory))
+            if not experiment.metrics_only:
+                destination.log_artifacts(run_id, str(directory))
             experiment._terminate(run_id, "FINISHED")
         event.update({"mlflow_run_id": run_id, "mlflow_tracking_uri": experiment.remote_uri,
                       "worker_mlflow_run_id": original_id})
