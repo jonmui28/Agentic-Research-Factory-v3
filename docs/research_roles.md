@@ -149,6 +149,27 @@ approved run. A final review with no measurements left reports unresolved
 items and preserves independently supported findings. When a design has
 already used one pass of revisions, the workflow can still reject the record.
 
+### When a revised analysis still fails review
+
+With `--open-proposals` and at least one measurement left, two consecutive
+`revise` verdicts can trigger the repair referee. The referee needs an
+identifiable measurement, direct quotations from the revised analysis and
+latest review, an isolated correction on the same inputs, an independent
+check and a specific claim to withhold. The referee judges whether the two
+quotations support the same defect. Code checks the quotations and evidence
+references. Missing evidence or an inconclusive interpretation alone cannot
+justify a repair.
+
+A designer and plan reviewer must agree on a one-job diagnostic. With
+`repair_only`, the CLI returns 2 and the analysis verdict stays `revise`.
+Inspect `proposal.md` and the history in `proposal.json`. For follow-up
+preparation, supply `--reviewed-design` with the adjacent `repair-design.json`
+and the original input file. Verify its identity against the archive before
+approval. Preparation checks the design and review against the proposal.
+Execution requires separate approval. The follow-up receives the disputed
+scope, and the new result requires fresh analysis and independent review.
+A failed check leaves the affected claim unresolved.
+
 ## Summarize a project and generate figures
 
 Run the summarizer from the problem repository or point it to the problem

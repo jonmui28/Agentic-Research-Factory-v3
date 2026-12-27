@@ -15,7 +15,7 @@ from .model_roles import invoke_role, save_role_record
 from .planning import _validate_design, review_status
 from .proposal_report import render_proposal_report
 from .quantitative_checks import CONTEXT_KEY, CalculationPlan, calculation_digest, evaluate_calculations
-from .role_contracts import Analysis, AnalysisReview, Decision, Evidence, ProposalResponse
+from .role_contracts import Analysis, AnalysisReview, Decision, Evidence, ProposalResponse, RepairAssessment
 
 
 def _snapshot(raw: object) -> Evidence:
@@ -161,6 +161,98 @@ def _check_decision(decision: dict, snapshot: Evidence, known_ids: set[str],
         raise ValueError("A stop must use a null question.")
 
 
+def _resolve_deadlock(snapshot: Evidence, packet: dict, record: dict, run_role) -> dict:
+    """Authorize drafting a bounded diagnostic only. The scientific review stays unresolved."""
+    reviews = record["analysis_reviews"]
+    if not snapshot.remaining_measurements:
+        raise ValueError("Repair requires an available measurement.")
+    if len(reviews) != 2 or any(r["verdict"] != "revise" for r in reviews):
+        raise ValueError("Repair review needs two disputed reviews.")
+    context = {**packet["context"], "deadlock_reviews": reviews}
+    raw = run_role("repair_referee", {"snapshot": {**packet, "context": context},
+                                       "analysis": record["analysis"]})
+    result = RepairAssessment.model_validate(raw).model_dump(mode="json")
+    record["repair_assessment"] = result
+    repair = result["repair"]
+    if repair is None:
+        raise ValueError("Repair declined: " + result["reason"])
+    _validate_repair_scope(repair, snapshot, record)
+    return _repair_decision(repair)
+
+
+def _validate_repair_scope(repair: dict, snapshot: Evidence, record: dict) -> None:
+    evidence_id = repair["measurement_id"]
+    review = record["analysis_reviews"][-1]
+    if snapshot.remaining_measurements < 1 or review["verdict"] != "revise":
+        raise ValueError("A repair requires unresolved review and an available measurement.")
+    affected = [e for e in snapshot.evidence if e.kind == "measurement"
+                and evidence_id in (e.id, e.details.get("measurement_id"))]
+    if len(affected) != 1:
+        raise ValueError("A repair must identify the original measurement.")
+    evidence_id = repair["measurement_id"] = affected[0].id
+    if not any(evidence_id in issue["evidence_ids"] for issue in review["issues"]):
+        raise ValueError("The independent review must cite the affected measurement.")
+    for name, material in (("analyst_quote", record["analysis"]), ("reviewer_quote", review)):
+        quote = repair[name].strip()
+        if name == "analyst_quote":
+            texts = [item["claim"] for item in material["findings"]] + material["uncertainties"]
+        else:
+            texts = [issue["explanation"] for issue in review["issues"]]
+            texts.extend(review["requested_changes"] + review["unresolved_questions"])
+        if len(quote) < 12 or not any(quote in value for value in texts):
+            raise ValueError("The repair agreement must quote the existing analysis and review.")
+
+
+def _repair_decision(scope: dict) -> dict:
+    return {
+        "action": "propose", "candidate_id": None, "question": None,
+        "method_proposal": {"measurement_cost": 1, "description": (
+            "Repair only on the same archived inputs. No new observations or changes to the scientific question. "
+            f"Failure: {scope['defect']} Correction: {scope['correction']} "
+            f"Verify independently: {scope['independent_check']} "
+            f"Withhold the following until verified: {scope['withheld_claim']}"
+        )},
+        "rationale": "Recover a missing result while the prior analysis remains disputed. " + scope["defect"],
+        "evidence_ids": [scope["measurement_id"]],
+        "expected_outcomes": [
+            "If the independent check passes, submit the recovered result for fresh scientific review.",
+            "If the check fails or is inconclusive, leave the claim unresolved and preserve the diagnostics.",
+        ],
+    }
+
+
+def checked_repair(record: dict, snapshot: Evidence) -> dict:
+    """Check the exception boundary again before handing a draft to preparation."""
+    if (record.get("status") != "repair_only" or record.get("execution_authorized") is not False
+            or not record.get("open_proposals") or len(record.get("analysis_reviews", [])) != 2):
+        raise ValueError("A repair requires an unexecuted two-review deadlock.")
+    known = {item.id for item in snapshot.evidence}
+    _check_analysis(record["analysis"], known, snapshot)
+    for review in record["analysis_reviews"]:
+        if _check_analysis_review(review, known)["verdict"] != "revise":
+            raise ValueError("The original scientific review must remain unresolved.")
+    if record.get("analysis_review") != record["analysis_reviews"][-1]:
+        raise ValueError("The saved analysis review and the final verdict differ.")
+    result = RepairAssessment.model_validate(record["repair_assessment"])
+    if result.repair is None or not record.get("iterations"):
+        raise ValueError("A repair requires a bounded scope and a reviewed design.")
+    scope = result.repair.model_dump(mode="json")
+    _validate_repair_scope(scope, snapshot, record)
+    entry = record["iterations"][-1]
+    if (entry["status"] != "ready_for_review" or review_status(entry["review"]) != "ready_for_review"
+            or entry["review"]["verdict"] != "ready" or entry["design"]["measurement_budget"] != 1
+            or record["decision"] != _repair_decision(scope) or record["decision"] != entry["decision"]):
+        raise ValueError("Repair must match the one-job method and the reviewed design.")
+    return scope
+
+
+def follow_up_context(record: dict) -> dict:
+    if record["status"] == "repair_only":
+        return {"scope": "Unresolved. No prior scientific claim is approved. Reassess the original evidence.",
+                "repair": record["repair_assessment"]["repair"]}
+    return record["analysis"]
+
+
 def final_experiment_constraints(question: str, remaining: int, cost: int) -> list[str]:
     """Keep the original objective visible when a design consumes the last measurement."""
     if remaining <= 0 or cost != remaining:
@@ -254,6 +346,7 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
         })
         analysis = _check_analysis(analysis, known_ids, snapshot)
         record["analysis"] = analysis
+        repair = None
         if previous:
             record["analysis_reviews"] = previous.get("analysis_reviews", [previous["analysis_review"]])
             record["analysis_review"] = previous["analysis_review"]
@@ -270,7 +363,10 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
                 if review["verdict"] == "accept":
                     break
                 if review_round == 2:
-                    raise ValueError("Analysis remained unresolved after one revision and a second independent review.")
+                    if not open_proposals or snapshot.remaining_measurements < 1:
+                        raise ValueError("Analysis remained unresolved after one revision and a second independent review.")
+                    repair = _resolve_deadlock(snapshot, analysis_snapshot, record, run_role)
+                    break
                 analysis = run_role("results_analyst", {
                     "snapshot": analysis_snapshot, "previous_analysis": analysis, "previous_review": review,
                 }, review_round)
@@ -283,7 +379,9 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
         # Advisory mode can use a second pass only for a final-job revision.
         pass_limit = max_iterations if max_iterations is not None else 2
         for number in range(1, pass_limit + 1):
-            if previous and number == 1:
+            if repair:
+                decision = repair
+            elif previous and number == 1:
                 decision = previous["decision"]
             else:
                 response = run_role("next_step_proposer", {
@@ -294,7 +392,7 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
             record["decision"] = decision
             cost = _check_decision(decision, snapshot, known_ids, open_proposals=open_proposals)
             if max_iterations is None:
-                if snapshot.remaining_measurements != 1 or cost != 1:
+                if not repair and (snapshot.remaining_measurements != 1 or cost != 1):
                     break
                 # A single remaining job also needs review in the advisory workflow.
                 # Allow one correction without spending another measurement.
@@ -311,7 +409,11 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
                 candidate = next(item for item in snapshot.actions if item.id == decision["candidate_id"])
                 method = candidate.model_dump(mode="json")
             cited = [item for item in payload["evidence"] if item["id"] in decision["evidence_ids"]]
-            evidence_context = {"evidence": cited, "analysis": analysis}
+            evidence_context = {"evidence": cited}
+            if repair:
+                evidence_context["repair_scope"] = record["repair_assessment"]["repair"]
+            else:
+                evidence_context["analysis"] = analysis
             if artifact:
                 evidence_context[CONTEXT_KEY] = artifact["results"]
             evidence_context = json.dumps(evidence_context, ensure_ascii=False)
@@ -322,6 +424,10 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
                     f"Proposed method: {json.dumps(method, ensure_ascii=False)}",
                     f"Use at most {cost} new measurements. Separate approval is required.",
                     "The draft measurement_budget counts new calls only. Report any reused data separately.",
+                    *(["Only an isolated repair is authorized for design review. A ready verdict requires an "
+                       "independent check, unchanged inputs and scientific scope, preservation of validated "
+                       "results and no reliance on the withheld claim. Never authorize execution or infer "
+                       "the missing result."] if repair else []),
                     *(["This is a retrospective analysis. Its measurement_budget must be zero. Treat simulator oracle "
                        "lookups in the existing library as evaluation only and never as adaptive acquisitions."]
                       if cost == 0 else []),
@@ -351,7 +457,13 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
             revision = {"previous_decision": decision, "previous_design": design, "previous_review": review}
         if _digest(read_snapshot()) != digest:
             raise ValueError("Evidence changed during proposal generation. Request a new proposal.")
-        record["status"] = status
+        record["status"] = "repair_only" if repair and status == "ready_for_review" else status
+        if record["status"] == "repair_only":
+            checked_repair(record, snapshot)
+            save_role_record(directory / "repair-design.json", {
+                "status": "ready_for_review", "scope": "repair_only", "execution_authorized": False,
+                "design": iterations[-1]["design"], "review": iterations[-1]["review"],
+            })
     except (OSError, RuntimeError, ValueError) as error:
         if iterations and iterations[-1]["status"] == "pending":
             iterations[-1].update(status="rejected", error=str(error))

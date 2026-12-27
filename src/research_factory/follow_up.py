@@ -22,9 +22,11 @@ def _read(path):
 def _accepted_proposal(path):
     record = _read(path)
     snapshot = proposals.read_replay(path.with_name("evidence.json"))
-    if (record["status"] != "ready_for_review"
-            or record["snapshot_sha256"] != proposals._digest(snapshot)
-            or record.get("analysis_review", {}).get("verdict") != "accept"):
+    if record["snapshot_sha256"] != proposals._digest(snapshot):
+        raise ValueError("Use a completed proposal with accepted analysis and matching evidence.")
+    if record["status"] == "repair_only":
+        proposals.checked_repair(record, snapshot)
+    elif record["status"] != "ready_for_review" or record.get("analysis_review", {}).get("verdict") != "accept":
         raise ValueError("Use a completed proposal with accepted analysis and matching evidence.")
     decision = Decision.model_validate(record["decision"]).model_dump(mode="json")
     known_ids = {item.id for item in snapshot.evidence}
@@ -39,6 +41,8 @@ def _accepted_proposal(path):
 def prepare(proposal, data, description, profile, folder, *, design_passes=3, reference_code=None, checks=None,
             verification_path=None, reviewed_design=None, continuity_path=None, csv_metadata=None):
     snapshot, record, decision = _accepted_proposal(proposal)
+    if record["status"] == "repair_only" and reviewed_design is None:
+        raise ValueError("Supply the exact reviewed repair design for this unresolved proposal.")
     if data.name.casefold() in {"compute.py", "request.json", "results.json", "job.json", "profile.json", "binding.json",
                                 analysis_contract.SOURCE}:
         raise ValueError("Use a distinct name for the input data file.")
@@ -134,7 +138,7 @@ def prepare(proposal, data, description, profile, folder, *, design_passes=3, re
         design = _read(design_path)
     else:
         context = {"original_question": snapshot.question, "rationale": decision["rationale"],
-                   "expected_outcomes": decision["expected_outcomes"], "prior_analysis": record["analysis"]}
+                   "expected_outcomes": decision["expected_outcomes"], "prior_analysis": proposals.follow_up_context(record)}
         context["prior_designs"] = [item.details for item in snapshot.evidence
                                     if item.kind == "diagnostic" and "primary_metric" in item.details]
         if continuity is not None:
@@ -145,6 +149,10 @@ def prepare(proposal, data, description, profile, folder, *, design_passes=3, re
                                   constraints=constraints)
         _, design = planning.draft_design(request, [], 1, folder, max_iterations=design_passes)
         save_role_record(design_path, design)
+    if record["status"] == "repair_only":
+        accepted = record["iterations"][-1]
+        if design.get("design") != accepted["design"] or design.get("review") != accepted["review"]:
+            raise ValueError("Only the originally reviewed repair design can be prepared.")
     design_digest = sha256_file(design_path)
     if ((reviewed_design is not None and design_digest != binding["reviewed_design_sha256"])
             or (verification is not None and verification.get("design_sha256", design_digest) != design_digest)):
@@ -398,7 +406,7 @@ def _finish_result(snapshot, record, decision, folder, result, identifier, check
     payload.update(source="replay", remaining_measurements=0, actions=[])
 
     payload["context"]["follow_up"] = {
-        "previous_analysis": record["analysis"], "decision": decision,
+        "previous_analysis": proposals.follow_up_context(record), "decision": decision,
         "instruction": "Assess the original question using the cited prior measurements and the follow-up result. "
                        "Explain which conclusions changed or remain unresolved. The follow-up reused the same data "
                        "and supplies zero independent new observations. The compute budget is exhausted.",

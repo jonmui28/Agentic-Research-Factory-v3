@@ -191,6 +191,21 @@ class AnalysisReview(Contract):
     unresolved_questions: list[str]
 
 
+class RepairScope(Contract):
+    measurement_id: str
+    analyst_quote: str = Field(min_length=12)
+    reviewer_quote: str = Field(min_length=12)
+    defect: str = Field(min_length=12)
+    correction: str = Field(min_length=12)
+    independent_check: str = Field(min_length=12)
+    withheld_claim: str = Field(min_length=12)
+
+
+class RepairAssessment(Contract):
+    reason: str = Field(min_length=1)
+    repair: RepairScope | None
+
+
 class AnalysisInput(Contract):
     snapshot: Evidence
     previous_analysis: Analysis | None
@@ -399,6 +414,7 @@ SCHEMAS: dict[str, type[Contract]] = {
     "research-analysis.v2": Analysis,
     "research-analysis-review-input.v1": AnalysisReviewInput,
     "research-analysis-review.v1": AnalysisReview,
+    "bounded-repair.v1": RepairAssessment,
     "proposal-input.v3": ProposalInput,
     "proposal-input.v4": ReviewedProposalInput,
     "experiment-proposal.v2": Decision,
@@ -419,6 +435,7 @@ ROLE_CONTRACTS = {
     "measurement_integrator": ("measurement-directions.v1", "measurement-draft.v1"),
     "results_analyst": ("research-analysis-input.v2", "research-analysis.v2"),
     "results_analysis_reviewer": ("research-analysis-review-input.v1", "research-analysis-review.v1"),
+    "repair_referee": ("research-analysis-review-input.v1", "bounded-repair.v1"),
     "next_step_proposer": ("proposal-input.v4", "experiment-proposal.v3"),
     "project_summarizer": ("project-summary-input.v1", "project-summary-output.v1"),
     "scientific_check_reviewer": ("scientific-check-input.v1", "scientific-check-draft.v2"),

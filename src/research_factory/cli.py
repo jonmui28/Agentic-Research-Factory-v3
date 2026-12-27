@@ -385,7 +385,7 @@ def _proposal_command(args: argparse.Namespace) -> int:
     if args.charter is not None:
         if experiment_report := _refresh_experiment_report(charter_path, root):
             result["experiment_report"] = str(experiment_report)
-    if record["status"] in {"ready_for_review", "needs_revision", "needs_clarification"}:
+    if record["status"] in {"ready_for_review", "repair_only", "needs_revision", "needs_clarification"}:
         result["decision"] = record["decision"]
         if "iterations" in record:
             result["completed_iterations"] = len(record["iterations"])

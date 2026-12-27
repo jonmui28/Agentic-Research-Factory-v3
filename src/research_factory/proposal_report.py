@@ -27,7 +27,12 @@ def proposal_sections(record: dict, evidence: Evidence, *, in_experiment: bool =
         f"`{calc['id']}`: **{calc['value']}** {calc['unit']}" + citations(calc["evidence_ids"])
         for calc in record.get("checked_calculations", [])
     ])
-    if analysis := record.get("analysis"):
+    if scope := record.get("repair_assessment", {}).get("repair"):
+        lines.extend(["", "## Unresolved analysis — repair scope only", "",
+                      "The revised analysis is withheld. No measurement or scientific conclusion is approved.",
+                      "", f"**Withheld claim:** {scope['withheld_claim']}",
+                      "", f"**Independent check:** {scope['independent_check']}"])
+    elif analysis := record.get("analysis"):
         lines.extend(["", "## Results analysis"])
         if sufficiency := analysis.get("evidence_sufficiency"):
             lines.extend(["", f"Evidence sufficiency `{sufficiency}`"])
