@@ -10,6 +10,7 @@ these files with the CLI and validates the input and response in Python.
 | Research intake | Request → research brief | First stage of `campaign design` |
 | Experimental designer | Brief and available methods → draft design | Second stage of `campaign design` |
 | Plan reviewer | Brief and draft design → scientific review | Third stage of `campaign design` |
+| Forecast reviewer | Proposed grid and released observations → per-sample decisions | `forecast review` |
 | Measurement integrator | Reference materials → script and assumptions | `measurement draft` |
 | Results analyst | Evidence snapshot → cited findings and uncertainties | First stage of `campaign propose` |
 | Next experiment proposer | Evidence and analysis → proposed test, question, or stop recommendation | Second stage of `campaign propose` |
@@ -169,6 +170,68 @@ approval. Preparation checks the design and review against the proposal.
 Execution requires separate approval. The follow-up receives the disputed
 scope, and the new result requires fresh analysis and independent review.
 A failed check leaves the affected claim unresolved.
+
+## Review a forecast revision
+
+When new evidence contradicts a numerical forecast, keep the original,
+last adopted and proposed values separate. Have the scientist state what
+changed and submit the pending rows for independent review **before** the
+next observation. Use the same unit, response definition, decision boundary
+and prespecified comparison groups throughout a series. Decide the groups
+from experimental conditions before revealing data.
+
+```json
+{
+  "question": "Which specimens meet the specified conversion target?",
+  "unit": "percent conversion",
+  "lower": 0,
+  "upper": 100,
+  "boundary": 50,
+  "rationale": "Conversion at 300 K exceeded the forecast. Test whether that offset transfers to 320 K.",
+  "measurements": [
+    {"id": "M1", "group": "route-A", "condition": "300 K", "original": 42, "observed": 53}
+  ],
+  "pending": [
+    {"id": "M2", "group": "route-A", "condition": "320 K", "original": 46, "previous": 46, "proposed": 57}
+  ]
+}
+```
+
+```powershell
+research-factory forecast review --packet update.json --output-dir reviews/round-1
+```
+
+The factory computes a simple correction for each sample by adding the
+mean of all *observed minus original* discrepancies in its group to its
+original forecast, clipped to the stated range. With no measurements in
+that group the correction equals the original. Treat the correction as a baseline. The reviewer receives only your packet and
+these calculations, with web search disabled. Keep future measurements and
+the grading key outside the packet, including in free-text explanations.
+
+The reviewer explains which samples the observations should influence,
+compares all alternatives, challenges threshold crossings and specifies a
+test that could reverse each decision. A changed prediction must cite the
+latest measurement (list observations oldest first) and its own group.
+A switch across the boundary additionally needs two distinct cited
+conditions from that group. One measurement can still support a quantitative
+adjustment on the same side. Ties count on the upper side. A condition is
+a canonical label, so give replicates of the same physical condition the
+same label. This guard checks distinct conditions, not statistical independence.
+
+Use only the `effective` values in `review.json` to lock the new grid or
+plan the next measurement. A retained value comes from `previous`, even if
+the reviewer recommended a provisional switch. Carry forward `original`
+unchanged. Preserve the complete measurements list and assign a new
+output directory to each new revision. Repeating an identical packet reuses
+the recorded review after rechecking the decision. Changing it requires a
+new directory. Missing, malformed or unsupported approvals fail closed.
+The review covers the numeric prediction and boundary. A study using full
+distributions should carry the prior distribution with a retained forecast.
+
+The Python entry point is `research_factory.forecast_review.review_revision`.
+The [alloy adaptation harness](https://github.com/jonmui28/v3-alloy-crossover/tree/main/adaptation/revision-review)
+demonstrates how to use this between a designer's candidate and the next
+measurement. The gate leaves experiment authorization to the existing controls.
 
 ## Summarize a project and generate figures
 

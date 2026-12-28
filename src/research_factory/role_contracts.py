@@ -191,6 +191,65 @@ class AnalysisReview(Contract):
     unresolved_questions: list[str]
 
 
+ForecastText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class ForecastRow(Contract):
+    id: ForecastText
+    group: ForecastText
+    condition: ForecastText
+    original: float
+
+
+class ObservedRow(ForecastRow):
+    observed: float
+
+
+class PendingRow(ForecastRow):
+    previous: float
+    proposed: float
+
+
+class ForecastPacket(Contract):
+    question: ForecastText
+    unit: ForecastText
+    lower: float
+    upper: float
+    boundary: float
+    rationale: ForecastText
+    measurements: list[ObservedRow] = Field(min_length=1)
+    pending: list[PendingRow] = Field(min_length=1)
+
+
+class ForecastComparison(Contract):
+    id: ForecastText
+    correction: float
+    mean_residual: float
+    shift_from_previous: float
+    shift_from_original: float
+    gap_to_correction: float
+    changes_winner: bool
+
+
+class ForecastReviewInput(Contract):
+    packet: ForecastPacket
+    comparisons: list[ForecastComparison]
+
+
+class ForecastChallenge(Contract):
+    id: ForecastText
+    decision: Literal["adopt", "retain"]
+    measurement_ids: list[ForecastText]
+    comparison: ForecastText
+    transfer_reason: ForecastText
+    boundary_justification: str
+    reversal_test: ForecastText
+
+
+class ForecastReview(Contract):
+    assessments: list[ForecastChallenge] = Field(min_length=1)
+
+
 class RepairScope(Contract):
     measurement_id: str
     analyst_quote: str = Field(min_length=12)
@@ -414,6 +473,8 @@ SCHEMAS: dict[str, type[Contract]] = {
     "research-analysis.v2": Analysis,
     "research-analysis-review-input.v1": AnalysisReviewInput,
     "research-analysis-review.v1": AnalysisReview,
+    "forecast-review-input.v1": ForecastReviewInput,
+    "forecast-review.v1": ForecastReview,
     "bounded-repair.v1": RepairAssessment,
     "proposal-input.v3": ProposalInput,
     "proposal-input.v4": ReviewedProposalInput,
@@ -435,6 +496,7 @@ ROLE_CONTRACTS = {
     "measurement_integrator": ("measurement-directions.v1", "measurement-draft.v1"),
     "results_analyst": ("research-analysis-input.v2", "research-analysis.v2"),
     "results_analysis_reviewer": ("research-analysis-review-input.v1", "research-analysis-review.v1"),
+    "forecast_reviewer": ("forecast-review-input.v1", "forecast-review.v1"),
     "repair_referee": ("research-analysis-review-input.v1", "bounded-repair.v1"),
     "next_step_proposer": ("proposal-input.v4", "experiment-proposal.v3"),
     "project_summarizer": ("project-summary-input.v1", "project-summary-output.v1"),

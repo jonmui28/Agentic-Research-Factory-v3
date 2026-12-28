@@ -1,6 +1,6 @@
 ---
 id: experimental_designer
-version: 5
+version: 6
 provider: codex
 model: gpt-6.2-sol
 reasoning_effort: medium
@@ -36,3 +36,10 @@ questions may include choices the draft can resolve, such as a simulator or
 seed for a synthetic benchmark. When revision is supplied, return a complete
 updated design. Address the previous review findings and requested changes
 while preserving requirements and sound parts of the previous design.
+
+For a proposed quantitative forecast update, compare each affected sample
+with its locked original, last effective forecast and the within-group mean
+residual correction to the original. Explain the direction and scope of transfer
+and give a measurement that would reverse the decision. Challenge a change
+of majority or other decision boundary supported by just one condition.
+Submit the proposed grid for independent forecast review before adoption.

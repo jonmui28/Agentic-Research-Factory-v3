@@ -1,6 +1,6 @@
 ---
 id: plan_reviewer
-version: 5
+version: 6
 provider: codex
 model: gpt-6.2-astra
 reasoning_effort: high
@@ -37,3 +37,10 @@ scientific relationships the implementation should preserve and which
 data conditions require it to withhold the estimate. Tie the checks to the
 reviewed estimand, such as the observation unit, comparison cohort, weighting,
 or boundary for identification. Keep the fixture data with the coordinator.
+
+For a proposed quantitative forecast update, compare each affected sample
+with its locked original, last effective forecast and the within-group mean
+residual correction to the original. Explain the direction and scope of transfer
+and give a measurement that would reverse the decision. Challenge a change
+of majority or other decision boundary supported by just one condition.
+Require a reviewed effective grid before reporting a numerical revision as adopted.
