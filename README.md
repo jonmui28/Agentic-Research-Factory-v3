@@ -50,6 +50,9 @@ research-factory measurement draft --instructions protocol.md --reference refere
 
 This creates a reviewable draft and does not run a measurement.
 
+For a study that chooses which measurement comes next, declare its success metric and budget
+for [goal-aware selection with a frozen comparison](docs/selection_studies.md).
+
 ## Run a campaign
 
 From a problem repository:

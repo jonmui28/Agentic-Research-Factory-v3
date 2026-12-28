@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from .selection import selection_input, validate_selection
+from .role_contracts import ScientificGoal
 from .scientific_goal import goal_constraints, goal_context
 from .literature_history import SourceLedger, fingerprint, load_policy
 from .model_roles import invoke_role, save_role_record
@@ -86,7 +88,14 @@ def draft_design(
                 ledger = SourceLedger(None, literature_documents, queries)
 
     request_payload = request.model_dump(mode="json")
-    supplied_constraints = [*goal_constraints(goal_context(project_root)), *request.constraints]
+    supplied = goal_context(project_root)
+    selection = selection_input(supplied)
+    if selection:
+        specified = selection["scientific_goal"]["selection"]["budget"]
+        if max_measurements is not None and specified > max_measurements:
+            raise ValueError("Selection budget exceeds the supplied measurement limit.")
+        max_measurements = specified
+    supplied_constraints = [*goal_constraints(supplied), *request.constraints]
     if max_measurements is not None:
         supplied_constraints.append(f"Use at most {max_measurements} measurements.")
     request_payload["constraints"] = supplied_constraints
@@ -103,6 +112,7 @@ def draft_design(
         "status": "pending",
         "execution_authorized": False,
         "request": request_payload,
+        **selection,
         "available_methods": methods,
         "max_measurements": max_measurements,
         "max_iterations": max_iterations,
@@ -131,7 +141,9 @@ def draft_design(
                 if role_id == "literature_researcher":
                     ledger.record_search(trace)
                     ledger.record_review(answer)
-                ledger.validate(answer, check_citations=role_id in {"experimental_designer", "plan_reviewer"})
+                ledger.validate(answer, check_citations=role_id in {
+                    "experimental_designer", "plan_reviewer", "selection_designer", "selection_reviewer"
+                })
             return answer
         except (OSError, ValueError, RuntimeError):
             if ledger and role_id == "literature_researcher" and "search_actions" not in ledger.data:
@@ -160,13 +172,19 @@ def draft_design(
         for number in range(1, max_iterations + 1):
             entry = {"number": number, "status": "pending"}
             iterations.append(entry)
-            design = run_role("experimental_designer", {
+            designer = "selection_designer" if selection else "experimental_designer"
+            reviewer = "selection_reviewer" if selection else "plan_reviewer"
+            design = run_role(designer, {
+                **selection,
                 "brief": brief, "available_methods": methods, "revision": revision,
                 **({"literature": record["literature"]} if literature_request else {}),
             }, number)
             entry["design"] = design
             _validate_design(design, methods, max_measurements)
-            review = run_role("plan_reviewer", {
+            if selection:
+                validate_selection(ScientificGoal.model_validate(selection["scientific_goal"]), design)
+            review = run_role(reviewer, {
+                **selection,
                 "brief": brief, "design": design,
                 "previous_review": revision["previous_review"] if revision else None,
                 **({"literature": record["literature"]} if literature_request else {}),

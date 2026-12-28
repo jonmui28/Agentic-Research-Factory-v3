@@ -433,6 +433,9 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
                        "lookups in the existing library as evaluation only and never as adaptive acquisitions."]
                       if cost == 0 else []),
                     *goal_constraints(snapshot.context),
+                    *(["The problem's selection budget applies to the full study. This proposal consumes only "
+                       "the specified action cost. Keep the original frozen control and evidence rule."]
+                      if snapshot.context.get("scientific_goal", {}).get("selection") else []),
                     *final_experiment_constraints(snapshot.question, snapshot.remaining_measurements, cost),
                     f"Proposer rationale: {decision['rationale']}",
                     f"Cited prior measurements and analysis: {evidence_context}",

@@ -10,6 +10,13 @@ criterion = "TODO: what evidence would answer the question or leave it unresolve
 # Optional lower and upper bounds constrain values only.
 # Omit [scientific_goal.decision] for estimation. See docs/research_roles.md in v3.
 
+# Optional. Use for an adaptive scientific study with selectable measurements.
+# [scientific_goal.selection]
+# metric = "Mean absolute error"
+# population = "Unseen specimens in the validation cohort"
+# direction = "minimize"  # or "maximize"
+# budget = 50
+
 [measurement]
 command = ["{python}", "measurement.py", "{request}", "{response}"]
 timeout_seconds = 60

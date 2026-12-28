@@ -219,7 +219,22 @@ class Compare(DecisionRule):
         return values
 
 
+class SelectionGoal(Contract):
+    metric: ForecastText
+    direction: Literal["minimize", "maximize"]
+    population: ForecastText
+    budget: int = Field(gt=0)
+
+    @field_validator("population", "metric")
+    @classmethod
+    def defined(cls, value):
+        if value.upper().startswith("TODO"):
+            raise ValueError("Define the selection population and metric before design.")
+        return value
+
+
 class ScientificGoal(Contract):
+    selection: SelectionGoal | None = None
     target: ForecastText
     unit: ForecastText
     criterion: ForecastText
@@ -247,6 +262,39 @@ class ScientificGoal(Contract):
 
     def contains(self, value: float) -> bool:
         return (self.lower is None or value >= self.lower) and (self.upper is None or value <= self.upper)
+
+
+class SelectionPlan(Contract):
+    goal_link: ForecastText
+    alternative_goal: ForecastText
+    first_method: ForecastText
+    frozen_method: ForecastText
+    freeze_procedure: ForecastText
+    comparison: ForecastText
+    assumption: ForecastText
+    evidence: ForecastText
+    operator: Literal["lt", "le", "gt", "ge"]
+    threshold: float
+    alternate_method: ForecastText
+    reversal_reason: ForecastText
+
+
+class SelectionDesign(DraftDesign):
+    selection_plan: SelectionPlan
+
+
+class SelectionRevision(DesignRevision):
+    previous_design: SelectionDesign
+
+
+class SelectionInput(LiteratureDesignInput):
+    scientific_goal: ScientificGoal
+    revision: SelectionRevision | None
+
+
+class SelectionReviewInput(LiteratureDesignReviewInput):
+    scientific_goal: ScientificGoal
+    design: SelectionDesign
 
 
 class ForecastRow(Contract):
@@ -526,6 +574,9 @@ SCHEMAS: dict[str, type[Contract]] = {
     "design-input.v2": DesignInput,
     "design-input.v3": LiteratureDesignInput,
     "draft-design.v1": DraftDesign,
+    "selection-input.v1": SelectionInput,
+    "selection-design.v1": SelectionDesign,
+    "selection-review-input.v1": SelectionReviewInput,
     "design-review-input.v2": ReviewInput,
     "design-review-input.v3": LiteratureDesignReviewInput,
     "design-review.v2": Review,
@@ -555,6 +606,8 @@ ROLE_CONTRACTS = {
     "research_intake": ("research-request.v1", "research-brief.v1"),
     "literature_researcher": ("literature-request.v2", "literature-review.v1"),
     "experimental_designer": ("design-input.v3", "draft-design.v1"),
+    "selection_designer": ("selection-input.v1", "selection-design.v1"),
+    "selection_reviewer": ("selection-review-input.v1", "design-review.v2"),
     "plan_reviewer": ("design-review-input.v3", "design-review.v2"),
     "measurement_integrator": ("measurement-directions.v1", "measurement-draft.v1"),
     "results_analyst": ("research-analysis-input.v2", "research-analysis.v2"),
