@@ -565,7 +565,29 @@ class ScientificCalculationOutput(Contract):
     results: list[ScientificCalculation] = Field(min_length=1, max_length=3)
 
 
+class AdaptiveRequest(Contract):
+    goal: str = Field(min_length=1)
+    protocol: str = Field(min_length=1)
+    remaining: int = Field(ge=0)
+    incumbent: str = Field(min_length=1)
+    history: list[dict[str, JsonValue]] = Field(min_length=1)
+    available: list[str]
+
+
+class AdaptiveDecision(Contract):
+    diagnosis: str = Field(min_length=1)
+    competing_explanation: str = Field(min_length=1)
+    previous_prediction_check: str = Field(min_length=1)
+    choice: str = Field(min_length=1)
+    rationale: str = Field(min_length=1)
+    prediction: str = Field(min_length=1)
+    falsifier: str = Field(min_length=1)
+    uncertainty: str = Field(min_length=1)
+
+
 SCHEMAS: dict[str, type[Contract]] = {
+    "adaptive-input.v1": AdaptiveRequest,
+    "adaptive-decision.v1": AdaptiveDecision,
     "research-request.v1": ResearchRequest,
     "research-brief.v1": ResearchBrief,
     "literature-request.v1": LiteratureRequest,
@@ -603,6 +625,7 @@ SCHEMAS: dict[str, type[Contract]] = {
 }
 
 ROLE_CONTRACTS = {
+    "adaptive_planner": ("adaptive-input.v1", "adaptive-decision.v1"),
     "research_intake": ("research-request.v1", "research-brief.v1"),
     "literature_researcher": ("literature-request.v2", "literature-review.v1"),
     "experimental_designer": ("design-input.v3", "draft-design.v1"),

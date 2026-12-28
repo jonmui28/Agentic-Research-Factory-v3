@@ -1,8 +1,8 @@
 ---
 id: results_analyst
-version: 7
+version: 8
 provider: codex
-model: gpt-6.2-astra
+model: gpt-6.3-astra
 reasoning_effort: high
 input_schema: research-analysis-input.v2
 output_schema: research-analysis.v2
