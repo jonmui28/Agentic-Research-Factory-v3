@@ -171,67 +171,132 @@ Execution requires separate approval. The follow-up receives the disputed
 scope, and the new result requires fresh analysis and independent review.
 A failed check leaves the affected claim unresolved.
 
+## Define the scientific goal before design
+
+Fill in the generated `[scientific_goal]` section of the problem's
+`research-factory.toml` before asking v3 to design experiments. State the
+quantity or claim, population, reference or denominator where relevant,
+unit, and the evidence needed to answer the question. Use the request for
+the hypothesis and constraints. The charter objective guides which measurement
+to try next. The scientific criterion governs what the study can conclude.
+
+For example, estimate a time without imposing a pass/fail test.
+
+```toml
+[scientific_goal]
+target = "Time to onset under each protocol across all production batches"
+unit = "s"
+criterion = "Evaluate absolute error on withheld batches and report uncertainty."
+lower = 0
+```
+
+Both range limits are optional. A bounded response can still be a continuous
+estimate. Include a decision table only if the question calls for a decision.
+Give the scientific or practical reason for the rule. For example, add the
+following to the time study if the question is which protocol is fastest.
+
+```toml
+[scientific_goal.decision]
+kind = "compare"
+alternatives = ["b", "c", "d"]
+direction = "minimize"
+tolerance = 0.1
+rationale = "The timer resolves differences larger than 0.1 seconds."
+```
+
+Each alternative names a grid ID. V3 compares all declared IDs, using a
+released observation where available and the forecast elsewhere. Choose
+`minimize` or `maximize`. A tie within the declared tolerance gives a
+`null` winner. For an alternative question about an instrument deadline,
+replace the comparison table with this one.
+
+```toml
+[scientific_goal.decision]
+kind = "threshold"
+boundary = 12
+tie = "unresolved"
+rationale = "The sampling window closes at 12 seconds."
+min_conditions = 2
+```
+
+For a threshold, choose `above`, `below` or `unresolved` for values
+on the boundary or within the optional absolute tolerance. Both decision
+types default to zero tolerance. The optional `min_conditions` sets the
+number of distinct cited conditions in each pending target's own group
+needed for an effective decision. Give replicates the same condition label.
+A reviewer can adopt an improved estimate while leaving the decision
+unresolved. A count alone cannot establish independence or significance.
+
+The intake, designer and reviewer receive the goal as a constraint. Campaign
+analysis and follow-up planning receive the same definition in the evidence
+context. Campaign approval fingerprints the configuration. Changing it
+requires renewed approval. Existing projects can add this section before a
+new study. Archived projects without the section retain their earlier workflow.
+
 ## Review a forecast revision
 
-When new evidence contradicts a numerical forecast, keep the original,
-last adopted and proposed values separate. Have the scientist state what
-changed and submit the pending rows for independent review **before** the
-next observation. Use the same unit, response definition, decision boundary
-and prespecified comparison groups throughout a series. Decide the groups
-from experimental conditions before revealing data.
+Before revealing measurements, save the original predictions as `grid.json`.
+Assign comparison groups and condition labels before seeing the residuals.
 
 ```json
 {
-  "question": "Which specimens meet the specified conversion target?",
-  "unit": "percent conversion",
-  "lower": 0,
-  "upper": 100,
-  "boundary": 50,
-  "rationale": "Conversion at 300 K exceeded the forecast. Test whether that offset transfers to 320 K.",
-  "measurements": [
-    {"id": "M1", "group": "route-A", "condition": "300 K", "original": 42, "observed": 53}
-  ],
-  "pending": [
-    {"id": "M2", "group": "route-A", "condition": "320 K", "original": 46, "previous": 46, "proposed": 57}
+  "rows": [
+    {"id": "a", "group": "timer-1", "condition": "reference", "original": 10},
+    {"id": "b", "group": "timer-1", "condition": "slow ramp", "original": 8},
+    {"id": "c", "group": "timer-1", "condition": "fast ramp", "original": 9},
+    {"id": "d", "group": "timer-1", "condition": "pulse", "original": 11}
   ]
 }
 ```
 
+Run from the problem root. The start record fixes the experiment ID, goal
+and original predictions in `runs/forecasts/onset/start.json`. Preserve a
+copy or commit its digest before unblinding if independent verification
+of timing is required. The local snapshot checks consistency across rounds.
+
 ```powershell
-research-factory forecast review --packet update.json --output-dir reviews/round-1
+research-factory forecast start --study onset --grid grid.json
 ```
 
-The factory computes a simple correction for each sample by adding the
-mean of all *observed minus original* discrepancies in its group to its
-original forecast, clipped to the stated range. With no measurements in
-that group the correction equals the original. Treat the correction as a baseline. The reviewer receives only your packet and
-these calculations, with web search disabled. Keep future measurements and
-the grading key outside the packet, including in free-text explanations.
+After releasing the reference result, supply only the new observation,
+one proposal per remaining ID and the scientific rationale in `update.json`.
 
-The reviewer explains which samples the observations should influence,
-compares all alternatives, challenges threshold crossings and specifies a
-test that could reverse each decision. A changed prediction must cite the
-latest measurement (list observations oldest first) and its own group.
-A switch across the boundary additionally needs two distinct cited
-conditions from that group. One measurement can still support a quantitative
-adjustment on the same side. Ties count on the upper side. A condition is
-a canonical label, so give replicates of the same physical condition the
-same label. This guard checks distinct conditions, not statistical independence.
+```json
+{
+  "measurement_id": "a",
+  "observed": 15,
+  "proposed": {"b": 16, "c": 13, "d": 12},
+  "rationale": "The reference was five seconds late. Check how much of the apparent timing offset transfers to each protocol."
+}
+```
 
-Use only the `effective` values in `review.json` to lock the new grid or
-plan the next measurement. A retained value comes from `previous`, even if
-the reviewer recommended a provisional switch. Carry forward `original`
-unchanged. Preserve the complete measurements list and assign a new
-output directory to each new revision. Repeating an identical packet reuses
-the recorded review after rechecking the decision. Changing it requires a
-new directory. Missing, malformed or unsupported approvals fail closed.
-The review covers the numeric prediction and boundary. A study using full
-distributions should carry the prior distribution with a retained forecast.
+```powershell
+research-factory forecast review --study onset --round 1 --packet update.json
+```
 
-The Python entry point is `research_factory.forecast_review.review_revision`.
-The [alloy adaptation harness](https://github.com/jonmui28/v3-alloy-crossover/tree/main/adaptation/revision-review)
-demonstrates how to use this between a designer's candidate and the next
-measurement. The gate leaves experiment authorization to the existing controls.
+Review each update before revealing the next observation. Increment
+`--round` for the next release. V3 reconstructs the original and last
+effective forecasts, checks prior reviews locally and rejects changes to the
+goal, grid or released history. To investigate a revised definition, use a
+new study name and disclose any measurements already seen.
+
+The reviewer compares each proposal with the original, previous value and
+a simple correction based on the mean observed minus original residual in
+its group, clipped to any supplied bounds. The reviewer receives only the
+released packet and calculations, with web search disabled. Keep future data
+and answer keys out of free text. Each adoption of a changed number needs
+the newest measurement and relevant same-group evidence.
+
+Use the `effective` values in `round-0001/review.json` for the next step.
+`conclusions` records the previous, proposed and effective forecast decisions.
+For pure estimation this object is empty. These labels describe predictions.
+The analyst must still evaluate the study's evidence criterion and uncertainty.
+Repeat an identical round to reuse its checked review. Each round requires
+at least one pending forecast.
+
+Historical v1 packets remain readable via `forecast review --packet old.json
+--output-dir old-review` outside configured studies. They retain the original
+boundary, tie convention and two-condition crossing guard for replay.
 
 ## Summarize a project and generate figures
 

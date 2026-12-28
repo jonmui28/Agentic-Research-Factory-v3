@@ -20,8 +20,10 @@ research-factory init-problem P3 `
 ```
 
 The new repository contains a version pinned `research-factory.toml`, a
-`measurement.py` stub, and a generic schema 2 draft charter. Implement and
-check the measurement operation before approval. See [creating a problem](docs/creating_problem.md).
+`measurement.py` stub, and a generic schema 2 draft charter. Before design, define the outcome, unit and evidence criterion in
+`[scientific_goal]`. Add a threshold or comparison only if the question needs
+one. See [scientific goals and forecast updates](docs/research_roles.md#define-the-scientific-goal-before-design).
+Implement and check the measurement operation before approval. See [creating a problem](docs/creating_problem.md).
 
 `init-problem` also creates and pushes a matching public repository on
 GitHub and configures experiment issues. Use `--visibility private` for a

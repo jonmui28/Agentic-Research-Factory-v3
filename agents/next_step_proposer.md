@@ -1,6 +1,6 @@
 ---
 id: next_step_proposer
-version: 8
+version: 9
 provider: codex
 model: gpt-6.2-astra
 reasoning_effort: high
@@ -64,3 +64,10 @@ When revision is supplied, consider the previous decision, draft, and review.
 Keep the previous candidate if its design can address the review. Otherwise
 choose a better candidate from the same evidence and explain the change.
 A follow-up planning budget is a ceiling for recommendations.
+
+Use the supplied scientific goal to define the outcome, population or
+denominator, units and evidence criterion. Keep it fixed across revisions.
+Separate the search objective from the scientific conclusion. For estimation,
+report uncertainty. For comparisons, consider every declared alternative.
+Apply a cutoff only if the problem supplies one. Explain missing evidence or
+unresolved outcomes and flag conflicts for clarification before proceeding.

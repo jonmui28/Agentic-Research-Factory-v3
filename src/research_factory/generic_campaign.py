@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .scientific_goal import goal_context, project_goal
 from . import __version__
 from .approval import sha256_file
 from .github import publication_sidecar
@@ -70,6 +71,7 @@ def load_charter(path: Path, project_root: Path) -> dict[str, Any]:
         raise ValueError("Invalid experiment ID.")
     config_path = root / "research-factory.toml"
     config = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    project_goal(config)  # Validate the scientific goal before approval or execution.
     tracking.shared_settings(config)
     project = config.get("project", {})
     if project.get("experiment_id") != charter.get("experiment_id") or project.get("framework_version") != __version__:
@@ -435,7 +437,7 @@ def campaign_status(path: Path, root: Path, *, verify_current_approval: bool = T
     values = [row["observations"][name] for row in rows]
     best = (min(values) if charter["goal"]["objective"]["direction"] == "minimize" else max(values)) if values else None
     state = "stopped" if any(e.get("type") == "stopped" for e in events) else "failed" if any(e.get("type") == "failed" for e in events) else "interrupted" if started != finished else "complete" if any(e.get("type") == "decision_stop" for e in events) or completed >= charter["budget"]["max_new_measurements"] or len(rows) >= charter["budget"]["max_total_measurements"] else "ready_for_execution" if approval_path.exists() else "awaiting_approval"
-    return {"charter_id": charter["charter_id"], "status": state, "approved": approval_path.exists(),
+    return {**goal_context(root), "charter_id": charter["charter_id"], "status": state, "approved": approval_path.exists(),
             "initial_measurements": len(rows) - completed, "completed_steps": completed,
             "total_measurements": len(rows), "best_objective": best}
 

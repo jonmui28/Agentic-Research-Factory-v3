@@ -58,6 +58,9 @@ class GenericCampaignTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             charter = self._project(Path(temp))
             project = charter.parents[1]
+            with (project / "research-factory.toml").open("a", encoding="utf-8") as config:
+                config.write('\n[scientific_goal]\ntarget = "Estimate yield over the input range"\n'
+                             'unit = "g"\ncriterion = "Quantify uncertainty against held-out yields."\n')
             analysis = {"evidence_sufficiency": "incomplete", "findings": [],
                         "uncertainties": ["Only initial observations."],
                         "competing_explanations": []}
@@ -77,6 +80,8 @@ class GenericCampaignTests(unittest.TestCase):
             record_path, = state.glob("proposals/*/proposal.json")
             packet = read_replay(record_path.with_name("evidence.json"))
             self.assertEqual(packet.remaining_measurements, 2)
+            self.assertEqual(packet.context["scientific_goal"]["unit"], "g")
+            self.assertNotIn("decision", packet.context["scientific_goal"])
             self.assertEqual([row.id for row in packet.evidence], ["initial:1", "initial:2"])
             self.assertEqual({p.name for p in state.iterdir()}, {"proposals"})
             self.assertFalse((project / "mlflow").exists())

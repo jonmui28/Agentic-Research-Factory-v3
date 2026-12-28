@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from .scientific_goal import goal_constraints, goal_context
 from .literature_history import SourceLedger, fingerprint, load_policy
 from .model_roles import invoke_role, save_role_record
 from .role_contracts import GroundedLiteratureRequest, ResearchRequest
@@ -85,7 +86,7 @@ def draft_design(
                 ledger = SourceLedger(None, literature_documents, queries)
 
     request_payload = request.model_dump(mode="json")
-    supplied_constraints = list(request.constraints)
+    supplied_constraints = [*goal_constraints(goal_context(project_root)), *request.constraints]
     if max_measurements is not None:
         supplied_constraints.append(f"Use at most {max_measurements} measurements.")
     request_payload["constraints"] = supplied_constraints

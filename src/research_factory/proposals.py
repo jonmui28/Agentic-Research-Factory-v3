@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
+from .scientific_goal import goal_constraints, goal_context
 from . import generic_campaign as campaign
 from .approval import sha256_file
 from .model_roles import invoke_role, save_role_record
@@ -65,7 +66,7 @@ def campaign_evidence(charter_path: Path, root: Path, actions_path: Path | None,
         if not path.is_relative_to(root.resolve()):
             raise ValueError("Candidate action file must be in the problem repository.")
         actions = json.loads(path.read_text(encoding="utf-8-sig"))
-    context = {"charter_id": charter["charter_id"], "charter_sha256": digest,
+    context = {**goal_context(root), "charter_id": charter["charter_id"], "charter_sha256": digest,
                "objective": charter["goal"]["objective"], "inputs": charter["inputs"],
                "initial_policy": charter["policy"]}
     if (gp_path := state / "summary" / "gp-summary.json").is_file():
@@ -431,6 +432,7 @@ def propose(read_snapshot: Callable[[], Evidence], output_root: Path, *,
                     *(["This is a retrospective analysis. Its measurement_budget must be zero. Treat simulator oracle "
                        "lookups in the existing library as evaluation only and never as adaptive acquisitions."]
                       if cost == 0 else []),
+                    *goal_constraints(snapshot.context),
                     *final_experiment_constraints(snapshot.question, snapshot.remaining_measurements, cost),
                     f"Proposer rationale: {decision['rationale']}",
                     f"Cited prior measurements and analysis: {evidence_context}",

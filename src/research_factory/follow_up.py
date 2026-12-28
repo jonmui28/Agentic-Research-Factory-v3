@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 
+from .scientific_goal import goal_constraints
 from . import analysis_contract, baseline_checks, csv_schema, locust_python, planning, proposals, scientific_verification
 from .approval import sha256_file
 from .measurement_tracking import publish_reviewed_result
@@ -144,7 +145,7 @@ def prepare(proposal, data, description, profile, folder, *, design_passes=3, re
                                     if item.kind == "diagnostic" and "primary_metric" in item.details]
         if continuity is not None:
             context["analysis_contract"] = continuity.handoff()
-        constraints = [scope]
+        constraints = [scope, *goal_constraints(snapshot.context)]
         constraints.extend(proposals.final_experiment_constraints(snapshot.question, snapshot.remaining_measurements, 1))
         request = ResearchRequest(question=method, context=json.dumps(context, ensure_ascii=False),
                                   constraints=constraints)

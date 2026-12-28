@@ -276,7 +276,8 @@ def _campaign_command(args: argparse.Namespace) -> int:
             raise ValueError("GitHub publication requires [experiment_tracking] in research-factory.toml.")
     if args.campaign_command == "validate":
         digest = sha256_file(charter_path)
-        result = {"valid": True, "charter_id": charter["charter_id"], "sha256": digest, "budget": charter["budget"]}
+        result = {**service.goal_context(project_root), "valid": True, "charter_id": charter["charter_id"],
+                  "sha256": digest, "budget": charter["budget"]}
         if target:
             result.update({"remote_target": target, "approval_phrase": service.approval_phrase(
                 charter, digest, target, service._fingerprints(project_root, charter),

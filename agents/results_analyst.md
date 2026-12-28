@@ -1,6 +1,6 @@
 ---
 id: results_analyst
-version: 6
+version: 7
 provider: codex
 model: gpt-6.2-astra
 reasoning_effort: high
@@ -58,3 +58,10 @@ substitute GitHub issue IDs, start counts, arms or Slurm job IDs. Publish a
 numbered copy with `research-factory experiment report` for custom studies.
 Keep source evidence unchanged and retain failed or stopped outcomes. A
 project summary should state the experiment numbers or ranges it covers.
+
+Use the supplied scientific goal to define the outcome, population or
+denominator, units and evidence criterion. Keep it fixed across revisions.
+Separate the search objective from the scientific conclusion. For estimation,
+report uncertainty. For comparisons, consider every declared alternative.
+Apply a cutoff only if the problem supplies one. Explain missing evidence or
+unresolved outcomes and flag conflicts for clarification before proceeding.

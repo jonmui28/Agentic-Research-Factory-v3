@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_validator
+from pydantic import model_validator, BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_validator
 
 
 class Contract(BaseModel):
@@ -194,6 +194,61 @@ class AnalysisReview(Contract):
 ForecastText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+class DecisionRule(Contract):
+    rationale: ForecastText
+    tolerance: float = Field(default=0, ge=0)
+    min_conditions: int | None = Field(default=None, ge=1)
+
+
+class Threshold(DecisionRule):
+    kind: Literal["threshold"]
+    boundary: float
+    tie: Literal["above", "below", "unresolved"]
+
+
+class Compare(DecisionRule):
+    kind: Literal["compare"]
+    alternatives: list[ForecastText] = Field(min_length=2)
+    direction: Literal["minimize", "maximize"]
+
+    @field_validator("alternatives")
+    @classmethod
+    def distinct(cls, values):
+        if len(set(values)) != len(values):
+            raise ValueError("Supply distinct comparison alternatives.")
+        return values
+
+
+class ScientificGoal(Contract):
+    target: ForecastText
+    unit: ForecastText
+    criterion: ForecastText
+    lower: float | None = None
+    upper: float | None = None
+    decision: Threshold | Compare | None = None
+
+    @field_validator("target", "unit", "criterion")
+    @classmethod
+    def filled(cls, value):
+        if value.upper().startswith("TODO"):
+            raise ValueError("Fill in the scientific goal before starting the problem.")
+        return value
+
+    @model_validator(mode="after")
+    def check_range(self):
+        if self.lower is not None and self.upper is not None and self.lower >= self.upper:
+            raise ValueError("Scientific goal bounds must increase.")
+        if isinstance(self.decision, Threshold):
+            boundary = self.decision.boundary
+            if ((self.lower is not None and boundary <= self.lower)
+                    or (self.upper is not None and boundary >= self.upper)):
+                raise ValueError("The decision boundary must lie inside the scientific range.")
+        return self
+
+    def contains(self, value: float) -> bool:
+        return (self.lower is None or value >= self.lower) and (self.upper is None or value <= self.upper)
+
+
 class ForecastRow(Contract):
     id: ForecastText
     group: ForecastText
@@ -221,6 +276,13 @@ class ForecastPacket(Contract):
     pending: list[PendingRow] = Field(min_length=1)
 
 
+class StudyPacket(Contract):
+    goal: ScientificGoal
+    rationale: ForecastText
+    measurements: list[ObservedRow] = Field(min_length=1)
+    pending: list[PendingRow] = Field(min_length=1)
+
+
 class ForecastComparison(Contract):
     id: ForecastText
     correction: float
@@ -232,8 +294,9 @@ class ForecastComparison(Contract):
 
 
 class ForecastReviewInput(Contract):
-    packet: ForecastPacket
+    packet: ForecastPacket | StudyPacket
     comparisons: list[ForecastComparison]
+    conclusions: dict[str, dict[str, str | None]] | None = None
 
 
 class ForecastChallenge(Contract):

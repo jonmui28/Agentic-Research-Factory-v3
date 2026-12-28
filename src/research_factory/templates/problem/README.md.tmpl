@@ -4,6 +4,11 @@ This is an independent problem repository for Agentic Research Factory {{FRAMEWO
 Its experiment ID is `{{EXPERIMENT_ID}}`. The factory version is pinned in
 `research-factory.toml` and `campaigns/charter.json`.
 
+Fill in `[scientific_goal]` in `research-factory.toml` before design. Specify
+the outcome and reference population, unit, and evidence criterion. Include a
+decision rule only when the question requires one. Keep the request and
+charter consistent with this definition.
+
 Implement one measurement in `measurement.py`. It accepts request and response
 JSON paths. The generated stub refuses to run until replaced. Set the actual
 input bounds, objective, observations, budget, and policy in the charter.

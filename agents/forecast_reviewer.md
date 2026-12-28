@@ -1,6 +1,6 @@
 ---
 id: forecast_reviewer
-version: 1
+version: 2
 provider: codex
 model: gpt-6.2-astra
 reasoning_effort: high
@@ -28,11 +28,17 @@ Return one assessment per pending ID. Keep each assessment concise.
   effect, interpolation from extrapolation and trend from a threshold.
   Cite only supplied measurement IDs. A change needs the latest ID and
   at least one relevant measurement in the same group. Compare groups
-  only where the evidence supports transfer.
-- In boundary_justification explain why the new evidence supports or fails to
-  support a change of side. A single residual, a trend, an arbitrary midpoint
-  or a moved cutoff cannot alone establish a crossing. Consider uncertainty
-  near the boundary and alternatives that fit the same observation.
+  only where the evidence supports transfer. When a study specifies
+  min_conditions, cite the supporting conditions for retained forecasts too.
+  Report insufficient support honestly.
+- Use packet.goal as the researcher's fixed scientific definition. In
+  boundary_justification explain a proposed threshold crossing or a changed
+  comparison score that could affect the ranking, considering all declared
+  alternatives and uncertainty. Use an empty string for estimation alone.
+  Evaluate the numerical update separately from the evidence needed for a
+  conclusion. An unresolved comparison can still improve a forecast.
+  For legacy packets use their supplied boundary and examine whether evidence
+  from distinct conditions supports a change of side.
 - Give a concrete reversal_test for this decision. Use retain if the proposed
   change is unsupported or transfers a correction indiscriminately. Use adopt
   for a justified revision even under uncertainty. Retain leaves the previous

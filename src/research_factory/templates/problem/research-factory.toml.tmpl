@@ -2,6 +2,14 @@
 experiment_id = "{{EXPERIMENT_ID}}"
 framework_version = "{{FRAMEWORK_VERSION}}"
 
+# Complete before design. Define the population or denominator in the target.
+[scientific_goal]
+target = "TODO: specify the quantity or scientific claim and its scope"
+unit = "TODO: units, or dimensionless"
+criterion = "TODO: what evidence would answer the question or leave it unresolved"
+# Optional lower and upper bounds constrain values only.
+# Omit [scientific_goal.decision] for estimation. See docs/research_roles.md in v3.
+
 [measurement]
 command = ["{python}", "measurement.py", "{request}", "{response}"]
 timeout_seconds = 60
