@@ -1,6 +1,9 @@
+from dataclasses import replace
+
 import pytest
 
 from research_factory.adaptive import AdaptiveStudy
+from research_factory.verification import PairedCheck
 from research_factory.model_roles import load_role
 
 
@@ -56,3 +59,63 @@ def test_upgraded_roles(role):
     meta = load_role(role).metadata
     assert meta.model == "gpt-6.3-astra"
     assert meta.reasoning_effort == "high"
+
+
+def test_confirmation_spends_round_and_preserves_selection():
+    tested = []
+    pairs = []
+    packets = []
+    actions = iter(("a", "verify 1 0", "b", "stop"))
+
+    def plan(role, packet, trace):
+        packets.append(packet)
+        return answer(next(actions))
+
+    def measure(step, key):
+        tested.append((step, key))
+        return {"gain": {"control": 0., "a": .5, "b": .4}[key]}
+
+    def confirm(step, first, second):
+        pairs.append((step, first, second))
+        return PairedCheck(first, second, ((4., 1.), (2., 2.)))
+
+    protocol = replace(study(), rounds=3, confirmation=confirm, panel_units=2)
+    result = protocol.run(measure, plan)
+    assert tested == [(0, "control"), (1, "a"), (3, "b")]
+    assert pairs == [(2, "a", "control")]
+    assert packets[0]["available"] == ["a", "b"]
+    assert "verify 1 0" in packets[1]["available"]
+    assert packets[2]["remaining"] == 1
+    assert packets[2]["available"] == ["b"]
+    check = packets[2]["history"][-1]
+    assert "score" not in check
+    assert check["verification"]["changed"] == 1
+    assert check["verification"]["mean_delta"] == 1.5
+    assert result["selected"] == "a"
+
+
+@pytest.mark.parametrize("choice", ["verify 1 1", "verify 1 2", "verify 0 1"])
+def test_bad_or_reused_comparison_is_never_run(choice):
+    pairs = []
+
+    def confirm(step, first, second):
+        pairs.append(step)
+        return PairedCheck(first, second, ((.5, 1.),))
+
+    actions = iter(("a", "verify 1 0", choice))
+    protocol = replace(study(), rounds=3, confirmation=confirm, panel_units=1)
+    with pytest.raises(ValueError, match="previously measured"):
+        protocol.run(lambda i, d: {"gain": .1}, lambda *args: answer(next(actions)))
+    assert pairs == [2]
+
+
+@pytest.mark.parametrize("pairs", [(), ((1., float("nan")),), ((.1, .5), (.4, .6))])
+def test_reject_inconsistent_panel(pairs):
+    actions = iter(("a", "verify 1 0", "stop"))
+    protocol = replace(study(), panel_units=1, confirmation=lambda i, a, b: PairedCheck(a, b, pairs))
+    with pytest.raises(ValueError, match="confirmation units|Non-finite"):
+        protocol.run(lambda *args: {"gain": .1}, lambda *args: answer(next(actions)))
+
+
+def test_single_unit_uncertainty_unknown():
+    assert PairedCheck("one", "two", ((.4, .3),)).summary()["standard_error"] is None

@@ -53,6 +53,24 @@ This creates a reviewable draft and does not run a measurement.
 For a study that chooses which measurement comes next, declare its success metric and budget
 for [goal-aware selection with a frozen comparison](docs/selection_studies.md).
 
+### Verifying a design within a fixed budget
+
+The adaptive planner records a control, two predicted outcomes, the expected
+number of informative cases and what would change its conclusion before each
+measurement. An ablation can be a registered design. For fresh comparisons,
+set `confirmation`, `panel_units` and `unit_name` on `AdaptiveStudy`. Reserve a
+development panel independent of screening and final testing. Group related
+observations into one independent unit when appropriate.
+
+The planner can choose `verify 1 0` to compare the designs measured at steps
+1 and 0. Verification spends one round and uses the panel once. The callback
+receives `(step, candidate_id, control_id)`. Return a
+`research_factory.verification.PairedCheck(candidate_id, control_id, losses)`
+with one (candidate loss, control loss) pair per unit. The next decision sees
+the signed difference, its standard error and counts of changed, improved and
+worsened units. A fresh comparison informs the conclusion and stays outside
+the registered screening ranking.
+
 ### Reviewing predictions after each fit
 
 The adaptive planner declares numeric conditions before measuring. The factory

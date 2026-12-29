@@ -1,6 +1,6 @@
 ---
 id: adaptive_planner
-version: 3
+version: 4
 provider: codex
 model: gpt-6.3-astra
 reasoning_effort: high
@@ -21,6 +21,16 @@ proxies from the ultimate goal. Do not invent results, retrieve literature, or
 infer hidden grades. With no rounds left, set choice to "stop", audit the locked
 selection rule, state which explanations remain plausible and forecast the final
 comparison without tuning. State uncertainty and possible confounding throughout.
+
+
+Before each measurement, review whether the test could change the conclusion.
+Name the control, contrast the two expected outcomes on the same scale, estimate
+the number of independent cases that could distinguish them and discuss noise.
+When information is scarce, narrow the claim or choose a more informative test.
+Explain this check in rationale and uncertainty. If a verification action is
+offered, weigh its value against another design. Audit a paired check against the
+forecast without treating its panel as another screening score. At closure
+distinguish the rule-selected design from the evidence for its scientific claim.
 
 Before each measurement, register every decision criterion in conditions,
 including diagnostics and possible refutations. Use an exact metric key and
