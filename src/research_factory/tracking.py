@@ -64,9 +64,21 @@ def shared_settings(config: dict) -> SharedTracking | None:
     return SharedTracking(_http_uri(settings["tracking_uri"]), name.strip())
 
 
-def project_tracking(root: Path) -> SharedTracking | None:
+def project_tracking(root: Path, study_id: str | None = None) -> SharedTracking | None:
+    """Resolve the coordinator destination. Private workers bypass this function."""
     path = root / "research-factory.toml"
-    return shared_settings(tomllib.loads(path.read_text(encoding="utf-8"))) if path.exists() else None
+    config = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    explicit = shared_settings(config)
+    host = installation_uri()
+    if not host:
+        return explicit
+    if explicit:
+        # Keep experiment identity when upgrading old loopback configurations.
+        if urlsplit(explicit.uri).hostname in {"localhost", "127.0.0.1", "::1"}:
+            return SharedTracking(host, explicit.experiment_name)
+        return explicit
+    name = study_id or config.get("project", {}).get("experiment_id") or root.resolve().name
+    return SharedTracking(host, name)
 
 
 def _sqlite_uri(path: Path) -> str:
@@ -193,9 +205,12 @@ def prepare_tracking(root: Path, study_id: str, *, exact_plan: bool = False,
     if private and shared is not None:
         raise ValueError("A private worker cannot use a shared experiment.")
     if not private and shared is None:
-        shared = project_tracking(root)
+        shared = project_tracking(root, study_id)
     if shared:
         uri = shared.uri
+        host = installation_uri()
+        if host and uri != host:
+            raise ValueError("The configured MLflow server differs from this installation's hosted destination.")
         _assert_server(uri)
         name = shared.experiment_name
         artifact_location = None

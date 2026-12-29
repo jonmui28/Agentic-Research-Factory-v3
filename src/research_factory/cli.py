@@ -524,6 +524,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     tracking = commands.add_parser("tracking", help="Manage the shared MLflow server.")
     tracking_commands = tracking.add_subparsers(dest="tracking_command", required=True)
+    from .study_tracking import add_commands
+    add_commands(tracking_commands)
     serve = tracking_commands.add_parser("serve", help="Start one local MLflow UI and tracking server.")
     serve.add_argument("--store-dir", type=Path, default=DEFAULT_STORE,
                        help=f"Shared database and artifact directory (default: {DEFAULT_STORE}).")

@@ -126,7 +126,9 @@ def fake_issue(root, config, state, key, title, summary, *, source):
     assert source.files["measurement.py"] == (root / "measurement.py").read_bytes()
     return "https://github.com/test-owner/test-problem/issues/1"
 
-with patch("research_factory.experiment_tracking._publish", side_effect=fake_issue) as publisher:
+# The CLI child has its own interpreter. Keep synthetic measurements off the installed server.
+with patch("research_factory.tracking.installation_uri", return_value=None), patch(
+        "research_factory.experiment_tracking._publish", side_effect=fake_issue) as publisher:
     assert args.handler(args) == 0
     assert publisher.call_count == 1
 """

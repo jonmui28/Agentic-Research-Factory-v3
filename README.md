@@ -114,7 +114,12 @@ Each problem can publish an issue labeled `experiment` in its own GitHub
 repository, with links to the recorded MLflow results. See the
 [experiment tracking guide](docs/experiment_tracking.md) for setup and retries.
 
-Start the shared MLflow service once with `research-factory tracking serve`
+On a hosted installation, v3 sends coordinator metrics to the configured MLflow
+server. Use `research-factory tracking study runs/my-study -- runs/my-study/audit.py`
+for custom studies and `research-factory tracking sync` to verify saved studies.
+See [hosted experiment tracking](docs/experiment_tracking.md#custom-study-completion).
+
+For an installation without hosted settings, start the shared MLflow service once with `research-factory tracking serve`
 before running P0, P1, or any newly scaffolded problem. Each problem gets
 its own experiment in the shared UI at `http://127.0.0.1:5002`.
 

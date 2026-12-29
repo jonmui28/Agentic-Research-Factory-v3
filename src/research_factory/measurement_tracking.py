@@ -70,7 +70,8 @@ def publish_reviewed_result(root: Path, series: str, result: Path, receipt: Path
     if not re.fullmatch(r"[0-9]+", job) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", version):
         raise ValueError("Unexpected job ID or Python version.")
     safe_receipt = {"slurm_job_id": job, "python": version, "outputs": {"results.json": checksum}}
-    config = tomllib.loads((root / "research-factory.toml").read_text(encoding="utf-8"))
+    config_path = root / "research-factory.toml"
+    config = tomllib.loads(config_path.read_text(encoding="utf-8")) if config_path.is_file() else {}
     study_id = config.get("project", {}).get("experiment_id", settings.experiment_name)
     experiment = tracking.prepare_tracking(root, study_id)
     if experiment.remote_uri != uri:

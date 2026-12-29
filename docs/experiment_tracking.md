@@ -85,8 +85,10 @@ into a success, or number separate arms as independent experiments.
 ## Automatic uploads to the configured hosted server
 
 V3 reads the server address from this installation's settings. In that environment,
-new problems use the hosted URI at initialization. Existing plans still use their
-recorded project configurations. The configured host receives the following
+coordinators use the configured HTTPS origin for new work, including existing
+problems with no MLflow table or an old loopback address. Named experiments
+keep their names. Private worker staging stays local until verified import.
+A conflicting external destination must be resolved before a new upload. The configured host receives the following
 outputs in addition to MLflow run identifiers, status and integrity metadata.
 
 | Workflow | Trigger | Hosted payload |
@@ -112,6 +114,43 @@ paths keep reports, scripts, logs, input datasets and source archives local.
 Previously published MLflow artifacts and separately authorized GitHub publishing
 follow their existing retention and access settings.
 
+### Custom study completion
+
+Use the installed v3 coordinator to run the final scoring driver. For example, after
+the numerical jobs and final decisions are locked, run the following from the v3
+checkout.
+
+```powershell
+research-factory tracking study runs/my-study -- runs/my-study/audit.py
+```
+
+This calls the Python driver in the current environment, propagates failures, and
+publishes after a successful exit. Paired scorecards require the plan, selection
+locks, per-arm results and matching job outputs and receipts. V3 checks the whole
+scorecard before the first write. Each dataset and arm gets its own run. Other
+custom drivers can call `study_tracking.publish_study(folder, study, series, metrics)`
+from the factory package after review or write `hosted-metrics.json` in a study
+directory with the following structure:
+
+```json
+{"validation": {"mae": 12.3, "rows": 62}}
+```
+
+Use stable, public identifiers and aggregate numerical measurements. Keep private
+data, filenames, prompts, links, unpublished scripts and task credentials outside
+the manifest. The shared publisher forwards numerical measurements, a result
+digest and study/run identifiers. It does not traverse arbitrary output files.
+Scripts launched outside the coordinator must invoke the publisher themselves.
+
+Use `research-factory tracking study runs/my-study` to verify a saved study or
+`research-factory tracking sync --runs-dir runs` to reconcile the direct study
+folders. A failed export leaves the source in place. Repeating either command
+looks up the remote run by experiment, series and canonical score digest, then
+checks the finished status, series, digest and every score before saving a local
+`mlflow-receipts/` record with the hosted run ID. A changed set of measurements
+gets a distinct run. A matching in-progress upload blocks duplicate submissions.
+A missing host configuration or a failed read-back is an error.
+
 ## Hosted tracking in one v3 environment
 
 Set the default for newly scaffolded problems by creating
@@ -130,7 +169,7 @@ The MLflow authentication provider matches the configured HTTPS origin before
 looking up credentials. Keep the password out of project files and job profiles.
 When rotating credentials, update that Windows credential.
 
-Explicit project destinations and historical run addresses are preserved.
+Historical run addresses continue to point to their original stores.
 To opt in an existing problem, set its MLflow tracking URI and UI base
 before approving the next plan. A worker's private scratch database is
 collected by the coordinator. Standalone scripts must invoke the tracking
@@ -164,7 +203,7 @@ and `campaign_id` tags. Set `experiment_tracking.mlflow_url` to the UI that
 serves the same data. Loopback links work on the machine running the server.
 The factory checks that the shared server responds before taking measurements.
 
-Projects without an `[mlflow]` section retain local SQLite tracking. Results
+Without a hosted installation, projects with no `[mlflow]` section use SQLite. Results
 from before the switch remain in their original databases. Open an old store
 from its problem directory with `mlflow server --backend-store-uri sqlite:///mlflow/tracking.db --host 127.0.0.1 --port <old-port>`.
 Switching stores does not copy or republish older results.

@@ -19,7 +19,7 @@ from .approval import sha256_file
 from .experiment_source import campaign_sources, exact_plan_sources, save_source_archive, time_label, utc_time
 from .github import github_cli, publication_sidecar
 from .report_numbering import clean_title, numbered_body, recorded_number, reserve_number, write_report
-from .tracking import get_run, installation_uri, project_tracking, recorded_client
+from .tracking import get_run, installation_uri, shared_settings, recorded_client
 
 
 LABEL = "experiment"
@@ -215,7 +215,9 @@ def _client(root: Path, remote_uri: str | None):
 
 
 def _link_config(root: Path, config: ExperimentTracking, remote_uri: str | None) -> ExperimentTracking:
-    shared = project_tracking(root)
+    # Publication of old IDs must respect the destination recorded when they ran.
+    path = root / "research-factory.toml"
+    shared = shared_settings(tomllib.loads(path.read_text(encoding="utf-8"))) if path.is_file() else None
     if remote_uri is None:
         if shared:
             raise ValueError("This run belongs to the old project-local MLflow database, not the shared UI.")
