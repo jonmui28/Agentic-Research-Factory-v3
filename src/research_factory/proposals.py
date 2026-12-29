@@ -16,7 +16,7 @@ from .model_roles import invoke_role, save_role_record
 from .planning import _validate_design, review_status
 from .proposal_report import render_proposal_report
 from .quantitative_checks import CONTEXT_KEY, CalculationPlan, calculation_digest, evaluate_calculations
-from .role_contracts import Analysis, AnalysisReview, Decision, Evidence, ProposalResponse, RepairAssessment
+from .role_contracts import Analysis, ResultsAnalysis, AnalysisReview, Decision, Evidence, ProposalResponse, RepairAssessment
 
 
 def _snapshot(raw: object) -> Evidence:
@@ -100,7 +100,14 @@ def _check_citations(citations: list[str], known_ids: set[str], *, required: boo
 
 
 def _check_analysis(raw: dict, known_ids: set[str], snapshot: Evidence) -> dict:
-    analysis = Analysis.model_validate(raw).model_dump(mode="json")
+    # Existing proposal records use the v2 analysis shape.
+    schema = ResultsAnalysis if isinstance(raw, dict) and "condition_checks" in raw else Analysis
+    analysis = schema.model_validate(raw).model_dump(mode="json")
+    for check in analysis.get("condition_checks", []):
+        _check_citations(check["evidence_ids"], known_ids, required=True)
+    for key in ("fit_decision", "scientific_conclusion"):
+        if analysis.get(key):
+            _check_citations(analysis[key]["evidence_ids"], known_ids, required=True)
     for finding in analysis["findings"]:
         _check_citations(finding["evidence_ids"], known_ids, required=True)
     sufficiency = analysis["evidence_sufficiency"]

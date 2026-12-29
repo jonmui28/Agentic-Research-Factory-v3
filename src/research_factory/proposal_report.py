@@ -40,6 +40,16 @@ def proposal_sections(record: dict, evidence: Evidence, *, in_experiment: bool =
             f"**{finding.get('claim_type', 'finding').capitalize()}** — {finding['claim']}"
             + citations(finding["evidence_ids"]) for finding in analysis["findings"]
         ])
+        if "condition_checks" in analysis:
+            section("### Conditions", [
+                f"**{check['status']}** {check['condition']} — {check['evidence']}"
+                + citations(check["evidence_ids"]) for check in analysis["condition_checks"]
+            ])
+            for key, title in (("fit_decision", "Fit decision"),
+                               ("scientific_conclusion", "Scientific conclusion")):
+                finding = analysis[key]
+                text = finding["claim"] + citations(finding["evidence_ids"]) if finding else "Not applicable"
+                section("### " + title, [text])
         section("### Uncertainties", analysis["uncertainties"])
         section("### Competing explanations", analysis["competing_explanations"])
 

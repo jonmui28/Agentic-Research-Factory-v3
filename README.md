@@ -53,6 +53,12 @@ This creates a reviewable draft and does not run a measurement.
 For a study that chooses which measurement comes next, declare its success metric and budget
 for [goal-aware selection with a frozen comparison](docs/selection_studies.md).
 
+### Reviewing predictions after each fit
+
+The adaptive planner declares numeric conditions before measuring. The factory
+checks each one and records the chosen fit separately from the scientific
+conclusion. See [condition checks and examples](docs/condition_audit.md).
+
 ## Run a campaign
 
 From a problem repository:

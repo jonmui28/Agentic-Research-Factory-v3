@@ -1,6 +1,6 @@
 ---
 id: next_step_proposer
-version: 9
+version: 10
 provider: codex
 model: gpt-6.2-astra
 reasoning_effort: high
@@ -71,3 +71,10 @@ Separate the search objective from the scientific conclusion. For estimation,
 report uncertainty. For comparisons, consider every declared alternative.
 Apply a cutoff only if the problem supplies one. Explain missing evidence or
 unresolved outcomes and flag conflicts for clarification before proceeding.
+
+In expected_outcomes, specify the comparison, measurable conditions and
+direction that would support or challenge each explanation before the fit.
+Include the inconclusive case. Use the analyst's met, missed and unmeasured
+checks to select the next discriminating experiment. Keep the decision about
+which fit to retain separate from the evidence for the explanation, including
+when the best available action is to stop.

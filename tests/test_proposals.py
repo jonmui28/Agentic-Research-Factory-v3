@@ -51,7 +51,15 @@ class ProposalTests(unittest.TestCase):
     def test_cli_uses_role_settings_and_saves_advisory_proposal(self):
         for role_id in ROLE_CONTRACTS:
             self.assertEqual(load_role(role_id).metadata.id, role_id)
-        answers = iter([ANALYSIS, ANALYSIS_ACCEPT, role_response(DECISION)])
+        report_analysis = dict(
+            ANALYSIS,
+            condition_checks=[dict(condition="Both paired arms", status="unmeasured",
+                                   evidence="Missing DE arm", evidence_ids=["pair-23-incomplete"])],
+            fit_decision=None,
+            scientific_conclusion=dict(claim="Method effect unresolved", claim_type="interpretation",
+                                       evidence_ids=["pair-23-incomplete"]),
+        )
+        answers = iter([report_analysis, ANALYSIS_ACCEPT, role_response(DECISION)])
         prompts = []
 
         def fake_codex(argv, **kwargs):
@@ -87,6 +95,10 @@ class ProposalTests(unittest.TestCase):
                              {"proposal.json", "evidence.json", "proposal.md"})
             report = record_path.with_suffix(".md").read_text(encoding="utf-8")
             self.assertIn(ANALYSIS["findings"][0]["claim"], report)
+            self.assertIn("**unmeasured** Both paired arms", report)
+            self.assertIn("### Fit decision", report)
+            self.assertIn("### Scientific conclusion", report)
+            self.assertIn("Method effect unresolved", prompts[2])
             self.assertIn("## Next-step proposal", report)
             self.assertIn(DECISION["rationale"], report)
             self.assertIn("`pair-23-incomplete`", report)

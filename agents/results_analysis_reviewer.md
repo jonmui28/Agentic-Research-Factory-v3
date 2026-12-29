@@ -1,6 +1,6 @@
 ---
 id: results_analysis_reviewer
-version: 8
+version: 9
 provider: codex
 model: gpt-6.3-astra
 reasoning_effort: high
@@ -67,3 +67,10 @@ Separate the search objective from the scientific conclusion. For estimation,
 report uncertainty. For comparisons, consider every declared alternative.
 Apply a cutoff only if the problem supplies one. Explain missing evidence or
 unresolved outcomes and flag conflicts for clarification before proceeding.
+
+Check every condition against its original comparison, units, direction and
+strict or inclusive boundary. Require a met, missed or unmeasured finding
+for each declared test. Request revision for a missing condition, a moved
+threshold, or a conclusion based on a partial pass. Review the choice of fit
+under the selection rule separately from the evidence for its explanation.
+A better fit can coexist with an unresolved claim.

@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from math import isfinite
 
 from .model_roles import invoke_role, locked_agents
-from .role_contracts import AdaptiveDecision, AdaptiveRequest
+from .condition_audit import record_decision, review_measurement
+from .role_contracts import AdaptiveRequest
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class AdaptiveStudy:
                 incumbent, best = current, score
             history.append(dict(step=step, design=current, proposal=proposal,
                                 validation=observed, score=score, incumbent=incumbent))
+            review_measurement(history)
             packet = AdaptiveRequest(goal=self.goal, protocol=self.protocol,
                                      history=history, incumbent=incumbent,
                                      remaining=self.rounds - step,
@@ -60,7 +62,7 @@ class AdaptiveStudy:
                 calls.append({key: trace[key] for key in (
                     "agent_lock_sha256", "role_sha256", "input_sha256", "prompt_sha256", "output_sha256"
                 )})
-            proposal = AdaptiveDecision.model_validate(answer).model_dump(mode="json")
+            proposal = record_decision(answer, history)
             current = proposal["choice"]
             if step == self.rounds:
                 if current != "stop":

@@ -62,7 +62,11 @@ def test_study_changes_evidence_while_holding_definition_fixed(monkeypatch):
         answer = dict(choice="a" if packet["remaining"] else "stop", diagnosis="mixed",
                       competing_explanation="noise", previous_prediction_check="check gain",
                       prediction="gain rises", rationale="compare", falsifier="no gain",
-                      uncertainty="limited data")
+                      uncertainty="limited data",
+                      conditions=[dict(metric="gain", reference_step=0, comparison=">",
+                                       threshold=0, purpose="support")] if packet["remaining"] else [],
+                      fit_rationale="Retain the highest measured gain",
+                      scientific_conclusion="The observation covers a single split")
         Path(args[args.index("-o") + 1]).write_text(json.dumps(answer), encoding="utf-8")
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 

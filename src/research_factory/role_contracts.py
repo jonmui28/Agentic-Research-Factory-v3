@@ -171,6 +171,19 @@ class Analysis(Contract):
     competing_explanations: list[str]
 
 
+class ConditionCheck(Contract):
+    condition: str = Field(min_length=1)
+    status: Literal["met", "missed", "unmeasured"]
+    evidence: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class ResultsAnalysis(Analysis):
+    condition_checks: list[ConditionCheck]
+    fit_decision: AnalysisFinding | None
+    scientific_conclusion: AnalysisFinding | None
+
+
 class AnalysisIssue(Contract):
     category: Literal["unsupported_claim", "missing_comparison", "overstated_causality",
                       "unreported_uncertainty", "incorrect_calculation", "other"]
@@ -181,7 +194,7 @@ class AnalysisIssue(Contract):
 
 class AnalysisReviewInput(Contract):
     snapshot: Evidence
-    analysis: Analysis
+    analysis: ResultsAnalysis | Analysis
 
 
 class AnalysisReview(Contract):
@@ -378,7 +391,7 @@ class RepairAssessment(Contract):
 
 class AnalysisInput(Contract):
     snapshot: Evidence
-    previous_analysis: Analysis | None
+    previous_analysis: ResultsAnalysis | Analysis | None
     previous_review: AnalysisReview | None
 
 
@@ -451,7 +464,7 @@ class ProposalRevision(DesignRevision):
 
 class ProposalInput(Contract):
     snapshot: Evidence
-    analysis: Analysis
+    analysis: ResultsAnalysis | Analysis
     revision: ProposalRevision | None
     open_proposals: bool
 
@@ -585,9 +598,35 @@ class AdaptiveDecision(Contract):
     uncertainty: str = Field(min_length=1)
 
 
+
+class PredictionCondition(Contract):
+    """A threshold on a measurement, optionally relative to an earlier step."""
+
+    metric: ForecastText
+    reference_step: int | None = Field(ge=0)
+    comparison: Literal["<", "<=", ">", ">=", "=="]
+    threshold: float
+    purpose: Literal["support", "challenge"]
+
+
+class EvidenceDecision(AdaptiveDecision):
+    conditions: list[PredictionCondition]
+    fit_rationale: ForecastText
+    scientific_conclusion: ForecastText
+
+    @model_validator(mode="after")
+    def check_registration(self):
+        if self.choice == "stop" and self.conditions:
+            raise ValueError("A closing review cannot register another test")
+        if self.choice != "stop" and not self.conditions:
+            raise ValueError("Register at least one condition before measurement")
+        return self
+
+
 SCHEMAS: dict[str, type[Contract]] = {
     "adaptive-input.v1": AdaptiveRequest,
     "adaptive-decision.v1": AdaptiveDecision,
+    "adaptive-decision.v2": EvidenceDecision,
     "research-request.v1": ResearchRequest,
     "research-brief.v1": ResearchBrief,
     "literature-request.v1": LiteratureRequest,
@@ -607,6 +646,7 @@ SCHEMAS: dict[str, type[Contract]] = {
     "research-evidence.v1": Evidence,
     "research-analysis-input.v2": AnalysisInput,
     "research-analysis.v2": Analysis,
+    "research-analysis.v3": ResultsAnalysis,
     "research-analysis-review-input.v1": AnalysisReviewInput,
     "research-analysis-review.v1": AnalysisReview,
     "forecast-review-input.v1": ForecastReviewInput,
@@ -625,7 +665,7 @@ SCHEMAS: dict[str, type[Contract]] = {
 }
 
 ROLE_CONTRACTS = {
-    "adaptive_planner": ("adaptive-input.v1", "adaptive-decision.v1"),
+    "adaptive_planner": ("adaptive-input.v1", "adaptive-decision.v2"),
     "research_intake": ("research-request.v1", "research-brief.v1"),
     "literature_researcher": ("literature-request.v2", "literature-review.v1"),
     "experimental_designer": ("design-input.v3", "draft-design.v1"),
@@ -633,7 +673,7 @@ ROLE_CONTRACTS = {
     "selection_reviewer": ("selection-review-input.v1", "design-review.v2"),
     "plan_reviewer": ("design-review-input.v3", "design-review.v2"),
     "measurement_integrator": ("measurement-directions.v1", "measurement-draft.v1"),
-    "results_analyst": ("research-analysis-input.v2", "research-analysis.v2"),
+    "results_analyst": ("research-analysis-input.v2", "research-analysis.v3"),
     "results_analysis_reviewer": ("research-analysis-review-input.v1", "research-analysis-review.v1"),
     "forecast_reviewer": ("forecast-review-input.v1", "forecast-review.v1"),
     "repair_referee": ("research-analysis-review-input.v1", "bounded-repair.v1"),
