@@ -6,6 +6,8 @@ import hashlib
 import json
 import subprocess
 import tempfile
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
@@ -65,6 +67,59 @@ def load_role(role_id: str) -> Role:
     return Role(metadata, instructions.strip(), hashlib.sha256(raw).hexdigest())
 
 
+def _digest(value: object) -> str:
+    encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _definition(role: Role) -> dict:
+    meta = role.metadata
+    return {
+        **meta.model_dump(mode="json"),
+        "role_sha256": role.digest,
+        "input_schema_sha256": _digest(SCHEMAS[meta.input_schema].model_json_schema()),
+        "output_schema_sha256": _digest(SCHEMAS[meta.output_schema].model_json_schema()),
+    }
+
+
+def _manifest() -> dict:
+    return {
+        "format": 1,
+        "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "roles": {name: _definition(load_role(name)) for name in sorted(ROLE_CONTRACTS)},
+    }
+
+
+def freeze_agents(path: Path) -> None:
+    """Save the definitions once, before the campaign observes any outcomes."""
+    content = json.dumps(_manifest(), indent=2, sort_keys=True) + "\n"
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write(content)
+
+
+_active_lock: ContextVar[tuple[str, dict] | None] = ContextVar("agent_lock", default=None)
+
+
+@contextmanager
+def locked_agents(path: Path | None = None):
+    """Pin the registered roles across calls, optionally checking a previous snapshot."""
+    active = _active_lock.get()
+    if active is not None and path is None:
+        yield active[0]
+        return
+    manifest = _manifest()
+    if path is not None and json.loads(path.read_bytes()) != manifest:
+        raise ValueError(f"Agent definitions differ from the campaign lock at {path}.")
+    digest = _digest(manifest)
+    if active is not None and active[0] != digest:
+        raise ValueError("Cannot replace the active campaign's agent definitions.")
+    token = _active_lock.set((digest, manifest["roles"]))
+    try:
+        yield digest
+    finally:
+        _active_lock.reset(token)
+
+
 def _citation_key(url: str) -> str:
     parts = urlsplit(url)
     return parts._replace(path=parts.path.rstrip("/"), fragment="").geturl()
@@ -104,6 +159,11 @@ def invoke_role(role_id: str, payload: dict, trace: dict) -> dict:
     role = load_role(role_id)
     meta = role.metadata
     trace.update(meta.model_dump(mode="json"), role_sha256=role.digest)
+    lock = _active_lock.get()
+    if lock is not None:
+        trace["agent_lock_sha256"] = lock[0]
+        if lock[1].get(role_id) != _definition(role):
+            raise ValueError(f"Agent definition for {role_id} changed during the campaign.")
     web_mode = "live" if role_id == "literature_researcher" and not payload.get("documents") else "disabled"
     historical = trace.get("historical", False)
     if historical and web_mode == "live":
@@ -129,6 +189,7 @@ def invoke_role(role_id: str, payload: dict, trace: dict) -> dict:
         "Return the response using the requested output schema.\n\n"
         f"{packet}"
     )
+    trace["prompt_sha256"] = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
     with tempfile.TemporaryDirectory(prefix="arf-role-") as temp:
         directory = Path(temp)
         schema_path = directory / "schema.json"
@@ -176,5 +237,6 @@ def invoke_role(role_id: str, payload: dict, trace: dict) -> dict:
                 if _citation_key(source["url"]) not in urls:
                     origin = "web search results" if web_mode == "live" else "supplied corpus"
                     raise ValueError(f"Literature source {source['id']} was absent from the {origin}.")
+    trace["output_sha256"] = _digest(answer)
     trace["status"] = "valid"
     return answer

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from math import isfinite
 
-from .model_roles import invoke_role
+from .model_roles import invoke_role, locked_agents
 from .role_contracts import AdaptiveDecision, AdaptiveRequest
 
 
@@ -19,6 +19,11 @@ class AdaptiveStudy:
 
     def run(self, measure: Callable, decide: Callable = invoke_role) -> dict:
         """Measure one registered design per round. Return a choice before external grading."""
+        with locked_agents():
+            return self._run(measure, decide)
+
+    def _run(self, measure: Callable, decide: Callable) -> dict:
+        calls = []
         if not 1 <= self.rounds <= len(self.candidates):
             raise ValueError("Insufficient designs for the requested budget")
         if len(set(self.candidates)) != len(self.candidates) or self.baseline in self.candidates:
@@ -51,12 +56,19 @@ class AdaptiveStudy:
                                      available=remaining if step < self.rounds else [])
             trace = {"historical": True}
             answer = decide("adaptive_planner", packet.model_dump(mode="json"), trace)
+            if "agent_lock_sha256" in trace:
+                calls.append({key: trace[key] for key in (
+                    "agent_lock_sha256", "role_sha256", "input_sha256", "prompt_sha256", "output_sha256"
+                )})
             proposal = AdaptiveDecision.model_validate(answer).model_dump(mode="json")
             current = proposal["choice"]
             if step == self.rounds:
                 if current != "stop":
                     raise ValueError("Budget exhausted")
-                return dict(history=history, selected=incumbent, review=proposal)
+                result = dict(history=history, selected=incumbent, review=proposal)
+                if calls:
+                    result["agent_calls"] = calls
+                return result
             if current not in remaining:
                 raise ValueError("Unknown or previously measured design")
             remaining.remove(current)

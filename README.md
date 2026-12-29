@@ -87,6 +87,14 @@ It reports final simple regret and target-hit rate without running a measurement
 script or writing to MLflow. See [benchmarking](docs/benchmarking.md) to compare
 reports across factory revisions.
 
+### Locking agents across rounds
+
+`AdaptiveStudy.run` pins the registered role files, model settings, input and output schemas, and role runner before the first measurement. It checks the requested role before each standard model invocation. The returned `agent_calls` hashes let you compare the definitions, evidence, assembled prompts, and validated responses across rounds. Custom decision callbacks are responsible for their own model calls.
+
+For a campaign that spans processes, run `research-factory freeze-agents --output agents.lock.json` once before observing results. Pass `--agent-lock agents.lock.json` before the subcommand on every subsequent CLI invocation. In Python, wrap the campaign in `with locked_agents(Path("agents.lock.json")):` using `research_factory.model_roles.locked_agents`. Save the lock with the campaign. Reusing it checks the installed definitions again. The snapshot command refuses to overwrite an existing file.
+
+Record the study's question, data access, coordinator code, review rules, budget and scoring procedure separately before the first measurement. The lock covers local role definitions and the invocation code. The coordinator still controls the protocol text and evidence supplied on each call. Provider model labels can also point to updated weights. For an independent evaluation, start a fresh history and reveal only the measurements allowed for that round. Test proposed rule changes in a separate campaign on problems held out from development.
+
 ## Research repositories
 
 Keep each paper or benchmark in its own repository. Save the research question,

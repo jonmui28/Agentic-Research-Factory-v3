@@ -459,7 +459,10 @@ def build_parser() -> argparse.ArgumentParser:
         prog="research-factory",
         description="Draft, review, approve, and run a bounded local research experiment.",
     )
+    parser.add_argument("--agent-lock", type=Path, help="Require the saved campaign agent definitions.")
     commands = parser.add_subparsers(dest="command", required=True)
+    freeze = commands.add_parser("freeze-agents", help="Save agent definitions before starting a campaign.")
+    freeze.add_argument("--output", type=Path, required=True)
 
     plan = commands.add_parser("plan", help="Create a reviewed draft plan from a Markdown request.")
     plan.add_argument("--request", type=Path, required=True, help="Markdown request file.")
@@ -619,7 +622,18 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
     try:
-        result = args.handler(args)
+        from .model_roles import freeze_agents, locked_agents
+
+        if args.command == "freeze-agents":
+            if args.agent_lock is not None:
+                parser.error("Use --agent-lock for running an existing campaign.")
+            freeze_agents(args.output)
+            result = 0
+        elif args.agent_lock is not None:
+            with locked_agents(args.agent_lock):
+                result = args.handler(args)
+        else:
+            result = args.handler(args)
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         raise SystemExit(1) from error
