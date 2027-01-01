@@ -609,12 +609,13 @@ def build_parser() -> argparse.ArgumentParser:
     proposal.add_argument("--resume-from", type=Path,
                           help="Reuse saved analyst and proposer outputs from a rejected early proposal on the same evidence.")
     proposal.set_defaults(handler=_proposal_command)
-    from . import check_design, follow_up, forecast_review
+    from . import check_design, follow_up, forecast_review, maturity_map
 
     locust_python.add_parser(commands)
     follow_up.add_parser(commands)
     forecast_review.add_parser(commands)
     check_design.add_parser(commands)
+    maturity_map.add_parser(commands)
     return parser
 
 

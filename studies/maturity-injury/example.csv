@@ -1,0 +1,5 @@
+report_id,cohort_id,comparison,directness,status,locator,reason
+example-A,cohort-X,bone_phv,direct,verified,Table 2,Bone events and athlete-hours by PHV window
+example-B,cohort-X,bone_phv,indirect,verified,Figure 1,Same participants with counts only
+example-A,cohort-X,interval_vs_before,indirect,verified,Methods,Menarche date unavailable
+example-C,cohort-Y,ligament_menarche,direct,pending,Table 4,Check exposure denominator

@@ -1,0 +1,14 @@
+{
+  "question": "What can published studies establish about injury incidence between peak height velocity (PHV) and menarche in adolescent athletes, and do associations with each landmark differ across bone, tendon and ligament injuries? Which historical cohorts could resolve the gaps?",
+  "context": "Draft a review protocol for the scientific team. The initial pilot maps published evidence and assesses historical dataset feasibility. Historical reanalysis requires a separate decision. Treat all three hypotheses as open. The shared discussion's example counts and evidence grades are illustrative. The project brief includes tendon injuries. Confirm whether tendon or a broader tissue definition was intended.",
+  "constraints": [
+    "Use a measurement budget of zero. Return protocol design and unresolved decisions only. Use public literature and dataset descriptions. Exclude participant records and unpublished study data.",
+    "For overall injury, propose incidence per 1,000 athlete-hours between estimated PHV and menarche. Compare with observed time before PHV and after menarche separately. Define exposure, follow-up and eligibility for each window. State how to handle uncertain, reversed or missing landmarks.",
+    "For bone and tendon separately, define a PHV-centered window and comparators. For ligament injury, do the same around menarche. Flag exact window widths, population, sport and case definitions for scientific review.",
+    "Specify a direct comparison of timing associations across tissues that accounts for both landmarks, exposure and within-athlete dependence. Identify when the data cannot distinguish the landmarks. Separate association from causation.",
+    "Specify reproducible searches including single-landmark and indirect evidence, two-stage screening, independent review, adjudication, linked reports from shared cohorts, and a source location for each extracted estimate.",
+    "Report directness per contrast, uncertainty, bias, missingness and conflicting results. Keep proxies and unadjusted counts separate from direct exposure-based estimates. State when pooling is inappropriate.",
+    "Define a historical dataset inventory with access terms, timing precision, injury coding, exposure coverage, linkage and permitted use for each question. Stop at a feasibility report if no suitable authorized dataset exists.",
+    "Use a stopping rule based on completing the prespecified searches, resolving screening decisions, checking extractions and documenting gaps. Allow an inconclusive result for any question."
+  ]
+}
