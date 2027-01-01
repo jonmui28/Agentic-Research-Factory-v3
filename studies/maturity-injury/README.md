@@ -5,12 +5,14 @@ historical datasets could fill gaps. The first step is a protocol review.
 The example records below are fictional. Keep real extraction files in the
 study workspace outside the factory checkout.
 
-Run these commands from the v3b root with v3b installed in its own environment.
-The design command calls model roles. The map runs locally.
+Run these commands from the factory root with this checkout installed.
+The [planner](../../docs/research_planner.md) selects specialists from the
+question and objective. The first command invokes model roles for a review
+protocol. The second runs the study's local evidence map on example records.
 
 ```powershell
-research-factory campaign design --request studies/maturity-injury/request.json --max-measurements 0 --max-iterations 2
-research-factory maturity-map studies/maturity-injury/example.csv
+research-factory campaign plan --request studies/maturity-injury/request.json --goal "Identify answerable comparisons and data gaps" --max-measurements 0
+python studies/maturity-injury/evidence_map.py studies/maturity-injury/example.csv
 ```
 
 ## Review register

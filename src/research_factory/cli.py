@@ -425,6 +425,7 @@ def _design_command(args: argparse.Namespace) -> int:
         request = read_request(request_path)
     path, record = draft_design(
         request, args.method, args.max_measurements, root, max_iterations=args.max_iterations,
+        planning_only=args.campaign_command == "plan", plan_skills=args.plan_skills, goal=args.goal,
         literature_queries=args.literature_query,
         literature_policy=args.literature_policy,
         literature_documents=json.loads(args.literature_corpus.expanduser().read_text(encoding="utf-8-sig"))
@@ -439,6 +440,12 @@ def _design_command(args: argparse.Namespace) -> int:
         result["error"] = record["error"]
         print(json.dumps(result, indent=2), file=sys.stderr)
         return 1
+    if "research_plan" in record:
+        result["research_plan"] = record["research_plan"]
+        result["specialist_advice"] = record["specialist_advice"]
+    if record["status"] == "planned":
+        print(json.dumps(result, indent=2))
+        return 0
     result["open_questions"] = record["review"]["unresolved_questions"]
     result["design"] = record["design"]
     result["review"] = record["review"]
@@ -562,15 +569,14 @@ def build_parser() -> argparse.ArgumentParser:
     screen.add_argument("--literature-query", action="append", default=[], help="Topic for local ranking.")
     screen.add_argument("--output", type=Path, required=True, help="New private source ledger JSON file.")
     screen.set_defaults(handler=_screen_literature_command)
-    design = campaign_commands.add_parser("design", help="Draft and review an initial research design with Codex.")
+    design = argparse.ArgumentParser(add_help=False)
+    design.add_argument("--goal", help="Objective for this request, subject to the project's scientific goal.")
     design_source = design.add_mutually_exclusive_group(required=True)
     design_source.add_argument("--request", type=Path, help="Markdown, text, or structured JSON research request.")
     design_source.add_argument("--question", help="Research question and any context supplied inline.")
     design.add_argument("--project-dir", type=Path, help="Project root for saving the design record.")
     design.add_argument("--method", action="append", default=[], help="Available method name. Repeat for each method.")
     design.add_argument("--max-measurements", type=int, help="Optional hard cap for the draft design.")
-    design.add_argument("--max-iterations", type=int, default=1,
-                        help="Maximum designer and reviewer passes including the first pass (default: 1).")
     design.add_argument("--literature-query", action="append", default=[],
                         help="Public search topic for the literature agent. Repeat for several topics.")
     design.add_argument("--literature-corpus", type=Path,
@@ -578,6 +584,14 @@ def build_parser() -> argparse.ArgumentParser:
     design.add_argument("--literature-policy", type=Path,
                         help="Private target metadata and date cutoff for a historical literature review.")
     design.set_defaults(handler=_design_command)
+    plan = campaign_commands.add_parser("plan", parents=[design],
+                                        help="Choose and consult specialists for a research question.")
+    plan.set_defaults(plan_skills=True, max_iterations=1)
+    design = campaign_commands.add_parser("design", parents=[design],
+                                          help="Draft and review an initial research design with Codex.")
+    design.add_argument("--plan-skills", action="store_true", help="Consult relevant specialists before intake.")
+    design.add_argument("--max-iterations", type=int, default=1,
+                        help="Maximum designer and reviewer passes including the first pass (default: 1).")
     for command in ("validate", "approve", "status", "run", "stop", "report"):
         subcommand = campaign_commands.add_parser(command)
         subcommand.add_argument("--charter", type=Path, required=True, help="Versioned charter JSON in the problem repo.")
@@ -609,13 +623,12 @@ def build_parser() -> argparse.ArgumentParser:
     proposal.add_argument("--resume-from", type=Path,
                           help="Reuse saved analyst and proposer outputs from a rejected early proposal on the same evidence.")
     proposal.set_defaults(handler=_proposal_command)
-    from . import check_design, follow_up, forecast_review, maturity_map
+    from . import check_design, follow_up, forecast_review
 
     locust_python.add_parser(commands)
     follow_up.add_parser(commands)
     forecast_review.add_parser(commands)
     check_design.add_parser(commands)
-    maturity_map.add_parser(commands)
     return parser
 
 

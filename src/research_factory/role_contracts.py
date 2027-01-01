@@ -623,7 +623,53 @@ class EvidenceDecision(AdaptiveDecision):
         return self
 
 
+class PlanningSkill(Contract):
+    role: ForecastText
+    capability: ForecastText
+
+
+class PlanningContext(Contract):
+    request: ResearchRequest
+    goal: ForecastText
+    available_methods: list[str]
+    literature: LiteratureReview | None
+
+
+class PlannerInput(PlanningContext):
+    skills: list[PlanningSkill]
+    follow_up_roles: list[PlanningSkill]
+
+
+class Assignment(Contract):
+    role: ForecastText
+    rationale: ForecastText
+    task: ForecastText
+
+
+class ResearchPlan(Contract):
+    objective: ForecastText
+    assignments: list[Assignment]
+    follow_up: list[Assignment]
+    deferred: list[ForecastText]
+    open_questions: list[ForecastText]
+    next_step: ForecastText
+
+
+class SpecialistInput(PlanningContext):
+    assignment: Assignment
+
+
+class SpecialistAdvice(Contract):
+    recommendations: list[ForecastText] = Field(min_length=1, max_length=6)
+    required_evidence: list[ForecastText]
+    limitations: list[ForecastText]
+
+
 SCHEMAS: dict[str, type[Contract]] = {
+    "planner-input.v1": PlannerInput,
+    "research-plan.v1": ResearchPlan,
+    "specialist-input.v1": SpecialistInput,
+    "specialist-advice.v1": SpecialistAdvice,
     "adaptive-input.v1": AdaptiveRequest,
     "adaptive-decision.v1": AdaptiveDecision,
     "adaptive-decision.v2": EvidenceDecision,
@@ -665,6 +711,11 @@ SCHEMAS: dict[str, type[Contract]] = {
 }
 
 ROLE_CONTRACTS = {
+    "research_planner": ("planner-input.v1", "research-plan.v1"),
+    "evidence_synthesis": ("specialist-input.v1", "specialist-advice.v1"),
+    "dataset_feasibility": ("specialist-input.v1", "specialist-advice.v1"),
+    "observational_methods": ("specialist-input.v1", "specialist-advice.v1"),
+    "policy_replay": ("specialist-input.v1", "specialist-advice.v1"),
     "adaptive_planner": ("adaptive-input.v1", "adaptive-decision.v2"),
     "research_intake": ("research-request.v1", "research-brief.v1"),
     "literature_researcher": ("literature-request.v2", "literature-review.v1"),

@@ -1,8 +1,9 @@
-# Agentic Research Factory v3b
+# Agentic Research Factory v3
 
-This branch adds a [maturation and injury pilot](studies/maturity-injury/README.md).
-Use `campaign design` for protocol review and `maturity-map` to summarize
-verified study comparisons from a local CSV.
+Start with [research planning](docs/research_planner.md) to choose specialists
+based on a question, scientific goal and available evidence. Run
+`research-factory campaign plan --request requests/request.md` for an advisory
+plan or add `--plan-skills` to `campaign design` for a reviewed design.
 
 Reusable, approval gated orchestration for sequential research measurements.
 The factory owns charter validation, decisions, execution control, a local

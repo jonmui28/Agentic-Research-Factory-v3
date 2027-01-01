@@ -12,6 +12,7 @@ from .role_contracts import ScientificGoal
 from .scientific_goal import goal_constraints, goal_context
 from .literature_history import SourceLedger, fingerprint, load_policy
 from .model_roles import invoke_role, save_role_record
+from .research_planner import design_context, plan_research
 from .role_contracts import GroundedLiteratureRequest, ResearchRequest
 
 
@@ -58,6 +59,9 @@ def draft_design(
     literature_queries: list[str] | None = None,
     literature_documents: list[dict] | None = None,
     literature_policy: Path | None = None,
+    plan_skills: bool = False,
+    planning_only: bool = False,
+    goal: str | None = None,
 ) -> tuple[Path, dict]:
     if not request.question.strip() or any(not value.strip() for value in request.constraints):
         raise ValueError("The research question and supplied constraints must be nonempty.")
@@ -89,13 +93,18 @@ def draft_design(
 
     request_payload = request.model_dump(mode="json")
     supplied = goal_context(project_root)
+    if goal is not None:
+        if not goal.strip():
+            raise ValueError("Supply a nonempty research goal.")
+        request_payload["context"] += "\nResearcher's objective: " + goal.strip()
     selection = selection_input(supplied)
     if selection:
         specified = selection["scientific_goal"]["selection"]["budget"]
         if max_measurements is not None and specified > max_measurements:
             raise ValueError("Selection budget exceeds the supplied measurement limit.")
         max_measurements = specified
-    supplied_constraints = [*goal_constraints(supplied), *request.constraints]
+    project_constraints = goal_constraints(supplied)
+    supplied_constraints = [*project_constraints, *request.constraints]
     if max_measurements is not None:
         supplied_constraints.append(f"Use at most {max_measurements} measurements.")
     request_payload["constraints"] = supplied_constraints
@@ -143,7 +152,7 @@ def draft_design(
                     ledger.record_review(answer)
                 ledger.validate(answer, check_citations=role_id in {
                     "experimental_designer", "plan_reviewer", "selection_designer", "selection_reviewer"
-                })
+                } or "assignment" in payload or role_id == "research_planner")
             return answer
         except (OSError, ValueError, RuntimeError):
             if ledger and role_id == "literature_researcher" and "search_actions" not in ledger.data:
@@ -162,7 +171,16 @@ def draft_design(
         if literature_request:
             record["literature_request"] = literature_request.model_dump(mode="json")
             record["literature"] = run_role("literature_researcher", record["literature_request"])
-        brief = run_role("research_intake", request_payload)
+        intake = request_payload
+        if planning_only or plan_skills:
+            objective = "\n".join(project_constraints) or goal or request.question
+            plan_research(record, objective, run_role, save)
+            if planning_only:
+                record["status"] = "planned"
+                save()
+                return path, record
+            intake = {**request_payload, "context": request_payload["context"] + "\n" + design_context(record)}
+        brief = run_role("research_intake", intake)
         record["brief"] = brief
         if not brief["question"].strip():
             raise ValueError("Research intake returned an empty question.")

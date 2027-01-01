@@ -62,12 +62,10 @@ def evidence_map(path: Path) -> dict:
     return {"comparisons": comparisons, "pending": pending}
 
 
-def command(args: argparse.Namespace) -> int:
-    print(json.dumps(evidence_map(args.register), indent=2))
-    return 0
-
-
-def add_parser(commands):
-    parser = commands.add_parser("maturity-map", help="Map reviewed injury evidence by maturity comparison.")
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Map reviewed injury evidence by maturity comparison.")
     parser.add_argument("register", type=Path, help="CSV of report-level evidence decisions.")
-    parser.set_defaults(handler=command)
+    try:
+        print(json.dumps(evidence_map(parser.parse_args().register), indent=2))
+    except (OSError, ValueError) as error:
+        parser.error(str(error))

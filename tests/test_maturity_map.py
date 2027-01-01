@@ -1,10 +1,10 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from research_factory.cli import build_parser
-from research_factory.maturity_map import evidence_map
 from research_factory.planning import read_request
 
 
@@ -17,10 +17,15 @@ def test_pilot_request():
     assert request.constraints
 
 
-def test_cli_counts_shared_cohorts_per_comparison(capsys):
-    args = build_parser().parse_args(["maturity-map", str(PILOT / "example.csv")])
-    assert args.handler(args) == 0
-    result = json.loads(capsys.readouterr().out)
+def run_map(register):
+    return subprocess.run([sys.executable, str(PILOT / "evidence_map.py"), str(register)],
+                          capture_output=True, text=True)
+
+
+def test_cli_counts_shared_cohorts_per_comparison():
+    output = run_map(PILOT / "example.csv")
+    assert output.returncode == 0, output.stderr
+    result = json.loads(output.stdout)
     comparisons = result["comparisons"]
     bone = comparisons["bone_phv"]
     assert bone["reports"] == 2
@@ -38,5 +43,6 @@ def test_bad_comparison_or_row_fails_with_location(tmp_path, invalid):
     register = tmp_path / "records.csv"
     example = (PILOT / "example.csv").read_text(encoding="utf-8")
     register.write_text(example.replace("bone_phv", invalid, 1), encoding="utf-8")
-    with pytest.raises(ValueError, match="Line 2"):
-        evidence_map(register)
+    output = run_map(register)
+    assert output.returncode != 0
+    assert "Line 2" in output.stderr
