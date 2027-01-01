@@ -72,12 +72,20 @@ skill_rounds = 3
 The command line takes precedence. Zero uses the original fixed catalog.
 Projects without a planning setting keep the original behavior.
 A skill round is separate from a design
-iteration. Each round uses a team planner, up to four advisors and a separate
-capability reviewer. Choose one to four rounds, with at most two new specialists
-in each. The maximum for four rounds is 24 planning calls plus any requested
-literature and downstream design work.
+iteration. The factory makes one work-mapping call per adaptive run. Each
+round then uses a team planner, up to four advisors and a separate capability
+reviewer. Choose one to four rounds, with at most two new specialists per
+round. If the planner puts a saved consultation profile in a follow-up slot,
+one additional planning call can correct it in that round. Four rounds can
+use up to 29 planning calls, plus any requested literature and design work.
 
-1. The planner reads the goal, prior project skills and existing factory roles.
+1. Before seeing the skill catalog, the work mapper infers a route from the
+   question, goal, available methods, constraints and any supplied evidence.
+   Each step names the capability needed, the reason it matters and its
+   prerequisites. Essential steps protect the validity of the requested
+   deliverable. Helpful steps may be deferred. The route stays fixed across
+   rounds so the planner cannot silently drop difficult steps.
+   The planner reads this route, prior project skills and existing factory roles.
    It sets acceptance criteria once. It can assign an existing advisor or define
    a project skill with a capability, procedure and verification rule.
 2. The factory validates assignments before dispatch. An advisor receives its
@@ -86,7 +94,10 @@ literature and downstream design work.
    is structured input to a fixed role. It grants no new execution privileges.
 3. The reviewer combines the advice into ordered work packages with owners,
    inputs, procedures, deliverables and acceptance tests. It checks every
-   original criterion. A correctable gap sends its reason and requested fix
+   original criterion. The factory verifies the step numbers and prerequisite
+   order. A ready project must have an owner and a work package for every
+   essential step. The reviewer can add procedures for omissions it discovers
+   under the affected step. A correctable gap sends its reason and requested fix
    to the planner. The next round can add expertise or give a specialist a
    revised task. Earlier advice remains available. Duplicate tasks are skipped.
 4. Read `project.md` next to the structured `project.json` and design record.

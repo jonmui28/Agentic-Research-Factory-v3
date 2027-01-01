@@ -33,6 +33,14 @@ PROFILE = {"role": "local_time_alignment", "capability": "Split exposure at date
            "verification": "The interval-specific hours must sum to the original total."}
 
 
+ROUTE = {"steps": [
+    {"task": "Allocate exposure.", "priority": "essential", "rationale": "Rates need comparable hours.",
+     "capability": "Split intervals.", "prerequisites": []},
+    {"task": "Inspect sensitivity.", "priority": "helpful", "rationale": "Check date uncertainty.",
+     "capability": "Shift dates.", "prerequisites": [1]},
+]}
+
+
 def team(*roles, additions=None):
     return {"criteria": ["Map the comparison to documented time at risk."],
             "plan": plan_for(*roles), "additions": additions or []}
@@ -41,7 +49,7 @@ def team(*roles, additions=None):
 def audit(outcome, owner="observational_methods"):
     return {"checks": [{"criterion": 1, "outcome": outcome, "basis": "Check the timed denominator.",
                         "action": "Verify conservation of exposure after splitting."}],
-            "work_packages": [{"owner": owner, "inputs": ["Sessions"], "procedure": "Allocate hours.",
+            "work_packages": [{"owner": owner, "steps": [1], "inputs": ["Sessions"], "procedure": "Allocate hours.",
                                "deliverable": "Interval register", "acceptance_test": "Hours agree."}]}
 
 
@@ -140,10 +148,13 @@ def test_reviewed_project_reaches_designer_intake(tmp_path, monkeypatch):
               "measurement_budget": 0, "stopping_rule": "Screen all reports."}
     review = {"verdict": "ready", "findings": [], "requested_changes": [], "unresolved_questions": []}
     code, packets, record = run_cli(tmp_path, monkeypatch, [
-        team("observational_methods"), ADVICE, audit("covered"), brief, design, review,
+        ROUTE, team("observational_methods"), ADVICE, audit("covered"), brief, design, review,
     ], "design", "--question", "Q?", "--max-measurements", "0")
     assert code == 0 and record["project"]["status"] == "ready"
-    assert "Interval register" in packets[3]["context"]
+    assert "Interval register" in packets[4]["context"]
+    assert "Split intervals." in packets[4]["context"]
+    assert "skills" not in packets[0] and "profiles" not in packets[0]
+    assert packets[1]["route"] == packets[3]["route"] == record["project"]["route"] == ROUTE
     assert record["review"] == review
     assert not record["execution_authorized"]
 
@@ -166,19 +177,20 @@ def test_team_closes_gap_then_reuses_profile_in_project_only(tmp_path, monkeypat
     name = PROFILE["role"]
     advice = {**ADVICE, "recommendations": ["Inspect boundary-crossing sessions."]}
     replies = [
-        team("observational_methods"), ADVICE, audit("skill_gap"),
+        ROUTE, team("observational_methods"), ADVICE, audit("skill_gap"),
         team(name, additions=[PROFILE]), advice, audit("covered", name),
     ]
     code, packets, record = run_cli(tmp_path, monkeypatch, replies, "plan", "--question", "Estimate injury rates?")
     assert code == 0
-    assert packets[3]["previous_review"] == replies[2]
-    assert packets[3]["consultations"][0]["advice"] == ADVICE
-    assert packets[4]["profile"] == PROFILE
-    assert packets[5]["profiles"] == [PROFILE]
-    assert packets[4]["assignment"]["role"] == name
-    assert len(packets[5]["consultations"]) == 2
+    assert packets[4]["previous_review"] == replies[3]
+    assert packets[4]["consultations"][0]["advice"] == ADVICE
+    assert packets[5]["profile"] == PROFILE
+    assert packets[6]["profiles"] == [PROFILE]
+    assert packets[5]["assignment"]["role"] == name
+    assert len(packets[6]["consultations"]) == 2
+    assert packets[4]["route"] == packets[1]["route"]
     assert [x["status"] for x in record["team_history"]] == ["revise", "ready"]
-    assert [t["iteration"] for t in record["invocations"]] == [1, 1, 1, 2, 2, 2]
+    assert [t["iteration"] for t in record["invocations"]] == [1, 1, 1, 1, 2, 2, 2]
     assert record["saved_skills"] == [name]
     assert record["project"]["execution_authorized"] is False
     project, = tmp_path.glob("plans/_designs/*/project.json")
@@ -186,15 +198,17 @@ def test_team_closes_gap_then_reuses_profile_in_project_only(tmp_path, monkeypat
     handoff = project.with_suffix(".md").read_text(encoding="utf-8")
     assert name in handoff and "Interval register" in handoff
     assert "Hours agree." in handoff
+    assert "Inspect sensitivity." in handoff and "Deferred" in handoff
     assert record["specialist_advice"] == {"observational_methods": ADVICE, name: advice}
 
-    replies = [team(name), advice, audit("covered", name)]
+    replies = [ROUTE, team(name), advice, audit("covered", name)]
     # Retain project files and start an independent run.
     code, packets, reused = run_cli(tmp_path, monkeypatch, replies, "plan", "--question", "Repeat on a new sport?")
     assert code == 0
-    assert packets[0]["profiles"] == [PROFILE]
-    assert packets[0]["consultations"] == []
-    assert packets[1]["profile"] == PROFILE
+    assert "profiles" not in packets[0]
+    assert packets[1]["profiles"] == [PROFILE]
+    assert packets[1]["consultations"] == []
+    assert packets[2]["profile"] == PROFILE
     assert "saved_skills" not in reused
     assert not (tmp_path / "plans/_skills/catalog.lock").exists()
 
@@ -204,11 +218,11 @@ def test_team_closes_gap_then_reuses_profile_in_project_only(tmp_path, monkeypat
 ])
 def test_unready_team_stops_design_without_promoting(tmp_path, monkeypatch, outcome, limit, state):
     name = PROFILE["role"]
-    replies = [team(name, additions=[PROFILE]), ADVICE, audit(outcome, name), team(name)]
+    replies = [ROUTE, team(name, additions=[PROFILE]), ADVICE, audit(outcome, name), team(name)]
     code, packets, record = run_cli(tmp_path, monkeypatch, replies, "design", "--skill-rounds", str(limit),
                                     "--question", "Are data linkable?")
     assert code == 2
-    assert len(packets) == (4 if state == "stalled" else 3)
+    assert len(packets) == (5 if state == "stalled" else 4)
     assert record["project"]["status"] == state
     assert not record["iterations"]
     assert not (tmp_path / "plans/_skills/catalog.json").exists()
@@ -217,31 +231,78 @@ def test_unready_team_stops_design_without_promoting(tmp_path, monkeypatch, outc
 @pytest.mark.parametrize("bad", ["unregistered_role", "../new_agent", "research_planner", "local_../foo"])
 def test_new_profile_cannot_change_dispatch(tmp_path, monkeypatch, bad):
     bad_profile = dict(PROFILE, role=bad)
-    code, packets, record = run_cli(tmp_path, monkeypatch, [team(bad, additions=[bad_profile])],
+    code, packets, record = run_cli(tmp_path, monkeypatch, [ROUTE, team(bad, additions=[bad_profile])],
                                     "plan", "--skill-rounds", "1", "--question", "Q?")
     assert code == 1
-    assert len(packets) == 1
+    assert len(packets) == 2
     assert record["status"] == "rejected"
+
+
+@pytest.mark.parametrize("repeat_error", [False, True])
+def test_replan_local_follow_up_once_before_dispatch(tmp_path, monkeypatch, repeat_error):
+    from research_factory.team_learning import keep_profiles
+
+    role = PROFILE["role"]
+    keep_profiles(tmp_path / "plans/_skills/catalog.json", {role: PROFILE})
+    invalid = team("observational_methods")
+    invalid["plan"]["follow_up"][0]["role"] = role
+    replies = [ROUTE, invalid, invalid if repeat_error else team(role), ADVICE, audit("covered", role)]
+    code, packets, record = run_cli(tmp_path, monkeypatch, replies, "plan", "--skill-rounds", "1",
+                                    "--question", "How should exposure be allocated?")
+    assert packets[2]["criteria"] == invalid["criteria"]
+    assert "follow_up_roles" in packets[2]["request"]["constraints"][-1]
+    assert packets[0]["request"] == record["request"]
+    assert not record["execution_authorized"]
+    if repeat_error:
+        assert code == 1 and record["status"] == "rejected"
+        assert len(packets) == 3
+    else:
+        assert code == 0 and record["project"]["status"] == "ready"
+        assert packets[3]["profile"] == PROFILE
+        assert packets[3]["request"] == record["request"]
+        assert len(record["team_history"]) == 1
 
 
 def test_cannot_drop_a_failed_criterion(tmp_path, monkeypatch):
     reply = team("observational_methods")
     changed = {**reply, "criteria": ["Just count reports."]}
-    code, packets, record = run_cli(tmp_path, monkeypatch, [reply, ADVICE, audit("skill_gap"), changed],
+    code, packets, record = run_cli(tmp_path, monkeypatch, [ROUTE, reply, ADVICE, audit("skill_gap"), changed],
                                     "plan", "--skill-rounds", "2", "--question", "Q?")
     assert code == 1
     assert "criteria" in record["error"]
-    assert len(packets) == 4
+    assert len(packets) == 5
 
 
-@pytest.mark.parametrize("bad", ["owner", "criterion"])
+def test_cannot_defer_an_essential_step_even_if_other_steps_are_covered(tmp_path, monkeypatch):
+    second = dict(ROUTE["steps"][1], priority="essential")
+    route = {"steps": [ROUTE["steps"][0], second]}
+    code, _, record = run_cli(tmp_path, monkeypatch, [
+        route, team(PROFILE["role"], additions=[PROFILE]), ADVICE, audit("covered", PROFILE["role"]),
+    ], "design", "--skill-rounds", "1", "--question", "Can the interval be reconstructed?")
+    assert code == 1 and "essential step 2" in record["error"]
+    assert not record["iterations"]
+    assert not (tmp_path / "plans/_skills/catalog.json").exists()
+
+
+@pytest.mark.parametrize("parents", [[2], [1, 1], [0]])
+def test_route_rejects_forward_or_duplicate_dependencies(tmp_path, monkeypatch, parents):
+    route = {"steps": [ROUTE["steps"][0], dict(ROUTE["steps"][1], prerequisites=parents)]}
+    code, packets, record = run_cli(tmp_path, monkeypatch, [route], "plan", "--skill-rounds", "1",
+                                    "--question", "Which studies can answer this?")
+    assert code == 1 and record["status"] == "rejected"
+    assert len(packets) == 1
+
+
+@pytest.mark.parametrize("bad", ["owner", "criterion", "essential", "unknown", "order"])
 def test_invented_owners_and_incomplete_review_rejected(tmp_path, monkeypatch, bad):
     review = audit("covered")
     if bad == "owner":
         review["work_packages"][0]["owner"] = "invented"
-    else:
+    elif bad == "criterion":
         review["checks"][0]["criterion"] = 2
-    code, _, record = run_cli(tmp_path, monkeypatch, [team("observational_methods"), ADVICE, review],
+    else:
+        review["work_packages"][0]["steps"] = {"essential": [2], "unknown": [3], "order": [2, 1]}[bad]
+    code, _, record = run_cli(tmp_path, monkeypatch, [ROUTE, team("observational_methods"), ADVICE, review],
                               "plan", "--skill-rounds", "1", "--question", "Q?")
     assert code == 1
     assert record["status"] == "rejected"

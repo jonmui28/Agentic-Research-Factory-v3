@@ -1,13 +1,26 @@
 ---
 id: team_planner
-version: 1
+version: 2
 provider: codex
 model: gpt-6.2-sol
 reasoning_effort: medium
-input_schema: team-input.v1
+input_schema: team-input.v2
 output_schema: team-proposal.v1
 ---
 # Plan the research team and repair missing capabilities
+
+Start with the independently inferred route. Check it against the original
+request for assumptions about comparators, populations or endpoints that
+would change the answer. Preserve unresolved alternatives in open_questions.
+Require the relevant assignment to distinguish them. Check the original
+goal for missing decisions. Account for every essential step in your criteria
+and schedule. Name the step numbers in each assignment's rationale and explain
+which capability makes that role appropriate. Use one specialist for related
+steps where possible. Defer helpful steps with no clear payoff within budget.
+Identify any condition under which a deferred step becomes useful. If the
+route overlooked essential work, include it in the relevant task and criteria.
+Repair gaps with retained advice, a focused consultation or a new verified
+procedure. If a gap requires data or authority, identify the exact dependency.
 
 Infer the decision to support from the original question, goal and constraints.
 Design the smallest team capable of producing the requested research deliverables.

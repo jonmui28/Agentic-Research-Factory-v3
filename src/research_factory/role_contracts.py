@@ -677,7 +677,35 @@ class Consultation(Contract):
     advice: SpecialistAdvice
 
 
+class ResearchStep(Contract):
+    task: ForecastText
+    priority: Literal["essential", "helpful"]
+    rationale: ForecastText
+    capability: ForecastText
+    prerequisites: list[int]
+
+
+class ResearchRoute(Contract):
+    steps: list[ResearchStep] = Field(min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def validate_sequence(self):
+        essential = set()
+        for number, step in enumerate(self.steps, 1):
+            parents = set(step.prerequisites)
+            if len(parents) != len(step.prerequisites) or not parents <= set(range(1, number)):
+                raise ValueError("Use distinct earlier step numbers for prerequisites.")
+            if step.priority == "essential":
+                if not parents <= essential:
+                    raise ValueError("A prerequisite of essential work must itself be essential.")
+                essential.add(number)
+        if not essential:
+            raise ValueError("Identify at least one essential research step.")
+        return self
+
+
 class WorkPackage(Contract):
+    steps: list[int] = Field(min_length=1)
     owner: ForecastText
     inputs: list[ForecastText]
     procedure: ForecastText
@@ -698,6 +726,7 @@ class ProjectAssessment(Contract):
 
 
 class TeamInput(PlannerInput):
+    route: ResearchRoute
     profiles: list[SkillProfile]
     criteria: list[ForecastText]
     consultations: list[Consultation]
@@ -716,6 +745,7 @@ class LocalConsultation(SpecialistInput):
 
 
 class ProjectAuditInput(PlanningContext):
+    route: ResearchRoute
     profiles: list[SkillProfile]
     criteria: list[ForecastText]
     plan: ResearchPlan
@@ -724,11 +754,13 @@ class ProjectAuditInput(PlanningContext):
 
 
 SCHEMAS: dict[str, type[Contract]] = {
-    "team-input.v1": TeamInput,
+    "research-context.v1": PlanningContext,
+    "research-route.v1": ResearchRoute,
+    "team-input.v2": TeamInput,
     "team-proposal.v1": TeamProposal,
     "local-consultation.v1": LocalConsultation,
-    "project-audit-input.v1": ProjectAuditInput,
-    "project-assessment.v1": ProjectAssessment,
+    "project-audit-input.v2": ProjectAuditInput,
+    "project-assessment.v2": ProjectAssessment,
     "planner-input.v1": PlannerInput,
     "research-plan.v1": ResearchPlan,
     "specialist-input.v1": SpecialistInput,
@@ -774,9 +806,10 @@ SCHEMAS: dict[str, type[Contract]] = {
 }
 
 ROLE_CONTRACTS = {
-    "team_planner": ("team-input.v1", "team-proposal.v1"),
+    "work_mapper": ("research-context.v1", "research-route.v1"),
+    "team_planner": ("team-input.v2", "team-proposal.v1"),
     "project_specialist": ("local-consultation.v1", "specialist-advice.v1"),
-    "capability_reviewer": ("project-audit-input.v1", "project-assessment.v1"),
+    "capability_reviewer": ("project-audit-input.v2", "project-assessment.v2"),
     "research_planner": ("planner-input.v1", "research-plan.v1"),
     "evidence_synthesis": ("specialist-input.v1", "specialist-advice.v1"),
     "dataset_feasibility": ("specialist-input.v1", "specialist-advice.v1"),

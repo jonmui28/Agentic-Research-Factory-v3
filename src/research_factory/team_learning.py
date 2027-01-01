@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from .research_planner import validate_roles
-from .role_contracts import ProjectAssessment, SkillProfile, TeamProposal
+from .role_contracts import ProjectAssessment, ResearchRoute, SkillProfile, TeamProposal
 
 MAX_ROUNDS = 4
 MAX_PROFILES = 24
@@ -47,17 +47,28 @@ def keep_profiles(path: Path, additions: dict) -> None:
         raise
 
 
-def assess(review: ProjectAssessment, criteria: list[str], owners: set[str]) -> str:
+def assess(review: ProjectAssessment, criteria: list[str], owners: set[str], route: ResearchRoute) -> str:
     ids = sorted(item.criterion for item in review.checks)
     if ids != list(range(1, len(criteria) + 1)):
         raise ValueError("Review each original criterion exactly once.")
     if any(step.owner not in owners for step in review.work_packages):
         raise ValueError("Work package owners must be consulted or scheduled follow-up roles.")
+    mapped = set()
+    for package in review.work_packages:
+        for n in package.steps:
+            if not 1 <= n <= len(route.steps):
+                raise ValueError("Work packages must refer to existing research steps.")
+            if not set(route.steps[n - 1].prerequisites) <= mapped:
+                raise ValueError("Schedule prerequisites before dependent research steps.")
+            mapped.add(n)
     outcomes = {item.outcome for item in review.checks}
     if "external_blocker" in outcomes:
         return "blocked"
     if "skill_gap" in outcomes:
         return "revise"
+    for n, step in enumerate(route.steps, 1):
+        if step.priority == "essential" and n not in mapped:
+            raise ValueError(f"Missing work package for essential step {n}: {step.task}")
     return "ready"
 
 
@@ -75,9 +86,18 @@ def project_summary(record: dict) -> str:
                            ("Constraints", project["request"]["constraints"])):
         if items:
             lines.extend(["", f"## {heading}", "", *("- " + item for item in items)])
+    lines.extend(["", "## Research steps and skills"])
+    for n, need in enumerate(project["route"]["steps"], 1):
+        owners = [p["owner"] for p in project["work_packages"] if n in p["steps"]]
+        owner = ", ".join(dict.fromkeys(owners)) or ("Deferred" if need["priority"] == "helpful" else "Unassigned")
+        lines.extend(["", f"### {n}. {need['task']} ({need['priority']})", "", need["rationale"], "",
+                      f"**Skill needed** · {need['capability']}", "", f"**Owner** · {owner}"])
+        if need["prerequisites"]:
+            lines.extend(["", "**Requires steps** · " + ", ".join(map(str, need["prerequisites"]))])
     lines.extend(["", "## Work packages"])
     for index, step in enumerate(project["work_packages"], 1):
-        lines.extend(["", f"### {index}. {step['owner']}", "", step["deliverable"], "",
+        lines.extend(["", f"### {index}. {step['owner']}", "",
+                      "**Research steps** · " + ", ".join(map(str, step["steps"])), "", step["deliverable"], "",
                       "**Inputs**", "", *("- " + item for item in step["inputs"]), "",
                       step["procedure"], "", "**Acceptance test**", "", step["acceptance_test"]])
     lines.extend(["", "## Readiness review"])
@@ -93,6 +113,9 @@ def project_summary(record: dict) -> str:
 def refine_team(record: dict, context: dict, catalog: dict, run_role, save, rounds: int, library: Path | None) -> None:
     profiles = read_library(library)
     original = set(profiles)
+    route = ResearchRoute.model_validate(run_role("work_mapper", context, 1))
+    record["route"] = route.model_dump(mode="json")
+    save()
     history = []
     consultations = []
     criteria = []
@@ -101,11 +124,26 @@ def refine_team(record: dict, context: dict, catalog: dict, run_role, save, roun
     record.update(skill_rounds=rounds, team_history=history, specialist_advice=advice,
                   initial_profiles=list(profiles.values()))
     for number in range(1, rounds + 1):
-        packet = {**context, **catalog, "profiles": list(profiles.values()), "criteria": criteria,
+        packet = {**context, **catalog, "route": record["route"],
+                  "profiles": list(profiles.values()), "criteria": criteria,
                   "consultations": consultations, "previous_review": previous,
                   "rounds_left": rounds - number + 1}
         result = run_role("team_planner", packet, number)
         proposal = TeamProposal.model_validate(result)
+        # A reused project profile is callable only as a consultation. Give the
+        # planner one correction before dispatch, preserving the original request.
+        if any(task.role in profiles for task in proposal.plan.follow_up):
+            request = context["request"]
+            correction = (
+                "The previous proposal used a project profile in follow_up. "
+                "Use local profiles only in assignments. Choose distinct follow_up roles "
+                "from follow_up_roles, or leave follow_up empty. Preserve the acceptance criteria."
+            )
+            criteria = criteria or proposal.criteria
+            retry = {**packet, "criteria": criteria,
+                     "request": {**request, "constraints": [*request["constraints"], correction]}}
+            result = run_role("team_planner", retry, number)
+            proposal = TeamProposal.model_validate(result)
         if len(set(proposal.criteria)) != len(proposal.criteria) or (criteria and proposal.criteria != criteria):
             raise ValueError("Preserve distinct acceptance criteria across team rounds.")
         criteria = proposal.criteria
@@ -145,18 +183,18 @@ def refine_team(record: dict, context: dict, catalog: dict, run_role, save, roun
             save()
 
         in_use = [p for name, p in profiles.items() if name in advice]
-        packet = {**context, "criteria": criteria, "plan": result["plan"], "profiles": in_use,
+        packet = {**context, "route": record["route"], "criteria": criteria, "plan": result["plan"], "profiles": in_use,
                   "consultations": consultations, "previous_review": previous}
         previous = run_role("capability_reviewer", packet, number)
         review = ProjectAssessment.model_validate(previous)
         owners = set(advice) | {a.role for a in plan.follow_up}
-        status = assess(review, criteria, owners)
+        status = assess(review, criteria, owners, route)
         if status == "revise" and number == rounds:
             status = "round_limit"
         entry.update(status=status, review=previous)
         record["project"] = {
             "status": status, "goal": context["goal"], "request": context["request"],
-            "criteria": criteria, **previous, "follow_up": result["plan"]["follow_up"],
+            "route": record["route"], "criteria": criteria, **previous, "follow_up": result["plan"]["follow_up"],
             "specialists": sorted(advice), "profiles": in_use, "consultations": consultations,
             "open_questions": result["plan"]["open_questions"], "deferred": result["plan"]["deferred"],
             "next_step": result["plan"]["next_step"],
