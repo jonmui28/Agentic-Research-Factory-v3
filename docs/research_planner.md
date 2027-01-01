@@ -50,6 +50,64 @@ workflow, including selection rules for projects with a selection goal.
 Plain `campaign design` retains its original call sequence. Use the standalone
 plan for reviews and feasibility questions that require no measurement design.
 
+## Let the factory close its own skill gaps
+
+Run from the problem folder with the updated factory installed. The following
+command asks for a project specification and allows three rounds of review.
+
+```powershell
+research-factory campaign plan --project-dir . --request request.json --skill-rounds 3
+```
+
+Use the same setting on `campaign design` to feed the reviewed work packages,
+criteria and advice into scientific intake, design and independent review.
+Make the loop automatic for `campaign plan` and `campaign design`
+by adding this table to the problem's `research-factory.toml`.
+
+```toml
+[planning]
+skill_rounds = 3
+```
+
+The command line takes precedence. Zero uses the original fixed catalog.
+Projects without a planning setting keep the original behavior.
+A skill round is separate from a design
+iteration. Each round uses a team planner, up to four advisors and a separate
+capability reviewer. Choose one to four rounds, with at most two new specialists
+in each. The maximum for four rounds is 24 planning calls plus any requested
+literature and downstream design work.
+
+1. The planner reads the goal, prior project skills and existing factory roles.
+   It sets acceptance criteria once. It can assign an existing advisor or define
+   a project skill with a capability, procedure and verification rule.
+2. The factory validates assignments before dispatch. An advisor receives its
+   assignment and research context. A new profile runs through the registered
+   `project_specialist` advisor with web and shell access disabled. The profile
+   is structured input to a fixed role. It grants no new execution privileges.
+3. The reviewer combines the advice into ordered work packages with owners,
+   inputs, procedures, deliverables and acceptance tests. It checks every
+   original criterion. A correctable gap sends its reason and requested fix
+   to the planner. The next round can add expertise or give a specialist a
+   revised task. Earlier advice remains available. Duplicate tasks are skipped.
+4. Read `project.md` next to the structured `project.json` and design record.
+   `ready` means the design has
+   a proposed way to check every criterion. A researcher still needs to run
+   those tests and assess the evidence. Each unresolved check states the next
+   action. An external blocker, repeated schedule or exhausted budget stops
+   before design intake with exit code 2 and a partial project specification.
+   Invalid plans and failed calls return 1. The normal execution gates apply.
+
+The full record keeps the initial profiles, proposals, consultations and
+reviews. Only a ready team can add reusable profiles to
+`plans/_skills/catalog.json` under the project root. The next adaptive run
+receives those definitions alongside built-in capabilities. Local IDs start
+with `local_` and cannot replace registered roles. Keep the catalog in the
+problem workspace, review it before sharing and remove obsolete profiles there.
+At most 24 profiles fit per project. Historical literature runs use an isolated
+in-memory catalog to protect the cutoff. Each invocation retains its normal
+role lock and input digest. Skills are suggested methods and require empirical
+validation for the new project. They never edit factory source or install tools.
+
 ## Choosing skills
 
 | Advisor | Decision it informs |

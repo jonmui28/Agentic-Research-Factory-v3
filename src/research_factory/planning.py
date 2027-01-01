@@ -9,7 +9,8 @@ from uuid import uuid4
 
 from .selection import selection_input, validate_selection
 from .role_contracts import ScientificGoal
-from .scientific_goal import goal_constraints, goal_context
+from .scientific_goal import goal_constraints, goal_context, project_config
+from .team_learning import MAX_ROUNDS, project_summary
 from .literature_history import SourceLedger, fingerprint, load_policy
 from .model_roles import invoke_role, save_role_record
 from .research_planner import design_context, plan_research
@@ -61,6 +62,7 @@ def draft_design(
     literature_policy: Path | None = None,
     plan_skills: bool = False,
     planning_only: bool = False,
+    skill_rounds: int | None = None,
     goal: str | None = None,
 ) -> tuple[Path, dict]:
     if not request.question.strip() or any(not value.strip() for value in request.constraints):
@@ -72,6 +74,13 @@ def draft_design(
         raise ValueError("--max-measurements must be nonnegative.")
     if max_iterations < 1:
         raise ValueError("--max-iterations must be positive.")
+    if skill_rounds is None:
+        planning_settings = project_config(project_root).get("planning", {})
+        if not isinstance(planning_settings, dict):
+            raise ValueError("Expected a [planning] table in research-factory.toml.")
+        skill_rounds = planning_settings.get("skill_rounds", 0)
+    if type(skill_rounds) is not int or not 0 <= skill_rounds <= MAX_ROUNDS:
+        raise ValueError(f"Supply an integer between 0 and {MAX_ROUNDS} for --skill-rounds.")
     default_policy = project_root / "literature-policy.json"
     if default_policy.exists() or default_policy.is_symlink():
         if literature_policy and default_policy.resolve() != literature_policy.expanduser().resolve():
@@ -152,7 +161,9 @@ def draft_design(
                     ledger.record_review(answer)
                 ledger.validate(answer, check_citations=role_id in {
                     "experimental_designer", "plan_reviewer", "selection_designer", "selection_reviewer"
-                } or "assignment" in payload or role_id == "research_planner")
+                } or "assignment" in payload or role_id in {
+                    "research_planner", "team_planner", "capability_reviewer"
+                })
             return answer
         except (OSError, ValueError, RuntimeError):
             if ledger and role_id == "literature_researcher" and "search_actions" not in ledger.data:
@@ -172,9 +183,17 @@ def draft_design(
             record["literature_request"] = literature_request.model_dump(mode="json")
             record["literature"] = run_role("literature_researcher", record["literature_request"])
         intake = request_payload
-        if planning_only or plan_skills:
+        if planning_only or plan_skills or skill_rounds:
             objective = "\n".join(project_constraints) or goal or request.question
-            plan_research(record, objective, run_role, save)
+            library = None if historical else project_root / "plans" / "_skills" / "catalog.json"
+            plan_research(record, objective, run_role, save, rounds=skill_rounds, library=library)
+            if "project" in record:
+                save_role_record(path.with_name("project.json"), record["project"])
+                path.with_name("project.md").write_text(project_summary(record), encoding="utf-8")
+                if record["project"]["status"] != "ready":
+                    record["status"] = "needs_clarification"
+                    save()
+                    return path, record
             if planning_only:
                 record["status"] = "planned"
                 save()

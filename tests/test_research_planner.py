@@ -28,6 +28,22 @@ def plan_for(*roles):
 ADVICE = {"recommendations": ["Check shared participants."],
           "required_evidence": ["Group IDs"], "limitations": ["Unknown overlap."]}
 
+PROFILE = {"role": "local_time_alignment", "capability": "Split exposure at dated landmarks",
+           "procedure": ["Align exposure intervals and landmark dates."],
+           "verification": "The interval-specific hours must sum to the original total."}
+
+
+def team(*roles, additions=None):
+    return {"criteria": ["Map the comparison to documented time at risk."],
+            "plan": plan_for(*roles), "additions": additions or []}
+
+
+def audit(outcome, owner="observational_methods"):
+    return {"checks": [{"criterion": 1, "outcome": outcome, "basis": "Check the timed denominator.",
+                        "action": "Verify conservation of exposure after splitting."}],
+            "work_packages": [{"owner": owner, "inputs": ["Sessions"], "procedure": "Allocate hours.",
+                               "deliverable": "Interval register", "acceptance_test": "Hours agree."}]}
+
 
 def run_cli(tmp_path, monkeypatch, replies, *args):
     packets = []
@@ -41,8 +57,9 @@ def run_cli(tmp_path, monkeypatch, replies, *args):
 
     monkeypatch.setattr("research_factory.model_roles.subprocess.run", respond)
     parsed = build_parser().parse_args(["campaign", *args, "--project-dir", str(tmp_path)])
+    previous = set(tmp_path.glob("plans/_designs/*/design.json"))
     code = parsed.handler(parsed)
-    saved, = tmp_path.glob("plans/_designs/*/design.json")
+    saved, = set(tmp_path.glob("plans/_designs/*/design.json")) - previous
     return code, packets, json.loads(saved.read_text(encoding="utf-8"))
 
 
@@ -101,6 +118,133 @@ def test_no_consultations_needed(tmp_path, monkeypatch):
     assert len(packets) == 1
     assert record["specialist_advice"] == {}
     assert record["research_plan"]["open_questions"]
+
+
+def test_limits_and_manual_override(tmp_path, monkeypatch):
+    for value in ("-1", "5"):
+        with pytest.raises(ValueError, match="skill-rounds"):
+            run_cli(tmp_path, monkeypatch, [], "plan", "--question", "Q?", "--skill-rounds", value)
+    (tmp_path / "research-factory.toml").write_text("[planning]\nskill_rounds = true\n")
+    with pytest.raises(ValueError, match="skill-rounds"):
+        run_cli(tmp_path, monkeypatch, [], "plan", "--question", "Q?")
+    code, packets, record = run_cli(tmp_path, monkeypatch, [plan_for()], "plan", "--question", "Q?",
+                                    "--skill-rounds", "0")
+    assert code == 0 and len(packets) == 1
+    assert "project" not in record
+
+
+def test_reviewed_project_reaches_designer_intake(tmp_path, monkeypatch):
+    (tmp_path / "research-factory.toml").write_text("[planning]\nskill_rounds = 2\n")
+    brief = {"question": "Can we compare?", "hypotheses": [], "constraints": [], "open_questions": []}
+    design = {"methods": ["review"], "controls": [], "primary_metric": "rate",
+              "measurement_budget": 0, "stopping_rule": "Screen all reports."}
+    review = {"verdict": "ready", "findings": [], "requested_changes": [], "unresolved_questions": []}
+    code, packets, record = run_cli(tmp_path, monkeypatch, [
+        team("observational_methods"), ADVICE, audit("covered"), brief, design, review,
+    ], "design", "--question", "Q?", "--max-measurements", "0")
+    assert code == 0 and record["project"]["status"] == "ready"
+    assert "Interval register" in packets[3]["context"]
+    assert record["review"] == review
+    assert not record["execution_authorized"]
+
+
+def test_conflicting_skill_cannot_replace_existing_entry(tmp_path):
+    from research_factory.team_learning import keep_profiles, read_library
+
+    catalog = tmp_path / "plans/_skills/catalog.json"
+    name = PROFILE["role"]
+    keep_profiles(catalog, {name: PROFILE})
+    with pytest.raises(ValueError, match="already uses"):
+        keep_profiles(catalog, {name: {**PROFILE, "verification": "Different test."}})
+    assert read_library(catalog) == {name: PROFILE}
+    assert not catalog.with_suffix(".lock").exists()
+    assert read_library(None) == {}
+
+
+def test_team_closes_gap_then_reuses_profile_in_project_only(tmp_path, monkeypatch):
+    (tmp_path / "research-factory.toml").write_text("[planning]\nskill_rounds = 3\n")
+    name = PROFILE["role"]
+    advice = {**ADVICE, "recommendations": ["Inspect boundary-crossing sessions."]}
+    replies = [
+        team("observational_methods"), ADVICE, audit("skill_gap"),
+        team(name, additions=[PROFILE]), advice, audit("covered", name),
+    ]
+    code, packets, record = run_cli(tmp_path, monkeypatch, replies, "plan", "--question", "Estimate injury rates?")
+    assert code == 0
+    assert packets[3]["previous_review"] == replies[2]
+    assert packets[3]["consultations"][0]["advice"] == ADVICE
+    assert packets[4]["profile"] == PROFILE
+    assert packets[5]["profiles"] == [PROFILE]
+    assert packets[4]["assignment"]["role"] == name
+    assert len(packets[5]["consultations"]) == 2
+    assert [x["status"] for x in record["team_history"]] == ["revise", "ready"]
+    assert [t["iteration"] for t in record["invocations"]] == [1, 1, 1, 2, 2, 2]
+    assert record["saved_skills"] == [name]
+    assert record["project"]["execution_authorized"] is False
+    project, = tmp_path.glob("plans/_designs/*/project.json")
+    assert json.loads(project.read_bytes()) == record["project"]
+    handoff = project.with_suffix(".md").read_text(encoding="utf-8")
+    assert name in handoff and "Interval register" in handoff
+    assert "Hours agree." in handoff
+    assert record["specialist_advice"] == {"observational_methods": ADVICE, name: advice}
+
+    replies = [team(name), advice, audit("covered", name)]
+    # Retain project files and start an independent run.
+    code, packets, reused = run_cli(tmp_path, monkeypatch, replies, "plan", "--question", "Repeat on a new sport?")
+    assert code == 0
+    assert packets[0]["profiles"] == [PROFILE]
+    assert packets[0]["consultations"] == []
+    assert packets[1]["profile"] == PROFILE
+    assert "saved_skills" not in reused
+    assert not (tmp_path / "plans/_skills/catalog.lock").exists()
+
+
+@pytest.mark.parametrize("outcome,limit,state", [
+    ("external_blocker", 3, "blocked"), ("skill_gap", 1, "round_limit"), ("skill_gap", 3, "stalled"),
+])
+def test_unready_team_stops_design_without_promoting(tmp_path, monkeypatch, outcome, limit, state):
+    name = PROFILE["role"]
+    replies = [team(name, additions=[PROFILE]), ADVICE, audit(outcome, name), team(name)]
+    code, packets, record = run_cli(tmp_path, monkeypatch, replies, "design", "--skill-rounds", str(limit),
+                                    "--question", "Are data linkable?")
+    assert code == 2
+    assert len(packets) == (4 if state == "stalled" else 3)
+    assert record["project"]["status"] == state
+    assert not record["iterations"]
+    assert not (tmp_path / "plans/_skills/catalog.json").exists()
+
+
+@pytest.mark.parametrize("bad", ["unregistered_role", "../new_agent", "research_planner", "local_../foo"])
+def test_new_profile_cannot_change_dispatch(tmp_path, monkeypatch, bad):
+    bad_profile = dict(PROFILE, role=bad)
+    code, packets, record = run_cli(tmp_path, monkeypatch, [team(bad, additions=[bad_profile])],
+                                    "plan", "--skill-rounds", "1", "--question", "Q?")
+    assert code == 1
+    assert len(packets) == 1
+    assert record["status"] == "rejected"
+
+
+def test_cannot_drop_a_failed_criterion(tmp_path, monkeypatch):
+    reply = team("observational_methods")
+    changed = {**reply, "criteria": ["Just count reports."]}
+    code, packets, record = run_cli(tmp_path, monkeypatch, [reply, ADVICE, audit("skill_gap"), changed],
+                                    "plan", "--skill-rounds", "2", "--question", "Q?")
+    assert code == 1
+    assert "criteria" in record["error"]
+    assert len(packets) == 4
+
+
+@pytest.mark.parametrize("bad", ["owner", "criterion"])
+def test_invented_owners_and_incomplete_review_rejected(tmp_path, monkeypatch, bad):
+    review = audit("covered")
+    if bad == "owner":
+        review["work_packages"][0]["owner"] = "invented"
+    else:
+        review["checks"][0]["criterion"] = 2
+    code, _, record = run_cli(tmp_path, monkeypatch, [team("observational_methods"), ADVICE, review],
+                              "plan", "--skill-rounds", "1", "--question", "Q?")
+    assert code == 1
+    assert record["status"] == "rejected"
 
 
 def test_specialist_failure_retains_partial_advice(tmp_path, monkeypatch):

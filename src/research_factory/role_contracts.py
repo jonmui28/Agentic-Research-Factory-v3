@@ -665,7 +665,70 @@ class SpecialistAdvice(Contract):
     limitations: list[ForecastText]
 
 
+class SkillProfile(PlanningSkill):
+    role: str = Field(pattern=r"^local_[a-z][a-z0-9_]{1,47}$")
+    capability: ForecastText = Field(max_length=240)
+    procedure: list[ForecastText] = Field(min_length=1, max_length=5)
+    verification: ForecastText
+
+
+class Consultation(Contract):
+    assignment: Assignment
+    advice: SpecialistAdvice
+
+
+class WorkPackage(Contract):
+    owner: ForecastText
+    inputs: list[ForecastText]
+    procedure: ForecastText
+    deliverable: ForecastText
+    acceptance_test: ForecastText
+
+
+class CapabilityCheck(Contract):
+    criterion: int = Field(ge=1)
+    outcome: Literal["covered", "skill_gap", "external_blocker"]
+    basis: ForecastText
+    action: ForecastText
+
+
+class ProjectAssessment(Contract):
+    work_packages: list[WorkPackage] = Field(min_length=1, max_length=10)
+    checks: list[CapabilityCheck] = Field(min_length=1, max_length=8)
+
+
+class TeamInput(PlannerInput):
+    profiles: list[SkillProfile]
+    criteria: list[ForecastText]
+    consultations: list[Consultation]
+    previous_review: ProjectAssessment | None
+    rounds_left: int
+
+
+class TeamProposal(Contract):
+    criteria: list[ForecastText] = Field(min_length=1, max_length=8)
+    plan: ResearchPlan
+    additions: list[SkillProfile] = Field(max_length=2)
+
+
+class LocalConsultation(SpecialistInput):
+    profile: SkillProfile
+
+
+class ProjectAuditInput(PlanningContext):
+    profiles: list[SkillProfile]
+    criteria: list[ForecastText]
+    plan: ResearchPlan
+    consultations: list[Consultation]
+    previous_review: ProjectAssessment | None
+
+
 SCHEMAS: dict[str, type[Contract]] = {
+    "team-input.v1": TeamInput,
+    "team-proposal.v1": TeamProposal,
+    "local-consultation.v1": LocalConsultation,
+    "project-audit-input.v1": ProjectAuditInput,
+    "project-assessment.v1": ProjectAssessment,
     "planner-input.v1": PlannerInput,
     "research-plan.v1": ResearchPlan,
     "specialist-input.v1": SpecialistInput,
@@ -711,6 +774,9 @@ SCHEMAS: dict[str, type[Contract]] = {
 }
 
 ROLE_CONTRACTS = {
+    "team_planner": ("team-input.v1", "team-proposal.v1"),
+    "project_specialist": ("local-consultation.v1", "specialist-advice.v1"),
+    "capability_reviewer": ("project-audit-input.v1", "project-assessment.v1"),
     "research_planner": ("planner-input.v1", "research-plan.v1"),
     "evidence_synthesis": ("specialist-input.v1", "specialist-advice.v1"),
     "dataset_feasibility": ("specialist-input.v1", "specialist-advice.v1"),

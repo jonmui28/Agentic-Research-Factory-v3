@@ -426,6 +426,7 @@ def _design_command(args: argparse.Namespace) -> int:
     path, record = draft_design(
         request, args.method, args.max_measurements, root, max_iterations=args.max_iterations,
         planning_only=args.campaign_command == "plan", plan_skills=args.plan_skills, goal=args.goal,
+        skill_rounds=args.skill_rounds,
         literature_queries=args.literature_query,
         literature_policy=args.literature_policy,
         literature_documents=json.loads(args.literature_corpus.expanduser().read_text(encoding="utf-8-sig"))
@@ -443,6 +444,16 @@ def _design_command(args: argparse.Namespace) -> int:
     if "research_plan" in record:
         result["research_plan"] = record["research_plan"]
         result["specialist_advice"] = record["specialist_advice"]
+    if "project" in record:
+        result["project"] = str(path.with_name("project.json"))
+        result["project_summary"] = str(path.with_name("project.md"))
+        result["readiness"] = record["project"]["status"]
+        result["skill_rounds"] = len(record["team_history"])
+        result["saved_skills"] = record.get("saved_skills", [])
+        result["gaps"] = [item for item in record["project"]["checks"] if item["outcome"] != "covered"]
+        if result["readiness"] != "ready":
+            print(json.dumps(result, indent=2))
+            return 2
     if record["status"] == "planned":
         print(json.dumps(result, indent=2))
         return 0
@@ -570,6 +581,7 @@ def build_parser() -> argparse.ArgumentParser:
     screen.add_argument("--output", type=Path, required=True, help="New private source ledger JSON file.")
     screen.set_defaults(handler=_screen_literature_command)
     design = argparse.ArgumentParser(add_help=False)
+    design.add_argument("--skill-rounds", type=int, help="Review and improve the team for 1–4 rounds. Zero uses fixed roles.")
     design.add_argument("--goal", help="Objective for this request, subject to the project's scientific goal.")
     design_source = design.add_mutually_exclusive_group(required=True)
     design_source.add_argument("--request", type=Path, help="Markdown, text, or structured JSON research request.")
