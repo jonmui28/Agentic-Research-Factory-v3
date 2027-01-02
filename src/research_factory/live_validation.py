@@ -5,6 +5,7 @@ from decimal import Decimal
 from math import isfinite
 
 from .condition_audit import review_measurement
+from .experiment_contrast import experiment_protocol
 from .role_contracts import AdaptiveRequest
 
 
@@ -31,7 +32,9 @@ class LiveValidation:
         """Return only evidence released for this trajectory, including failed trials."""
         return deepcopy(self._rows)
 
-    def request(self, goal: str, protocol: str, initial: dict, budget: int) -> dict:
+    def request(
+        self, goal: str, protocol: str, initial: dict, budget: int, *, compare_explanations: bool = True
+    ) -> dict:
         """Assemble the next open-design input or a closing review after the final fit."""
         remaining = budget - len(self._rows)
         if budget < 1 or remaining < 0:
@@ -43,8 +46,11 @@ class LiveValidation:
             "Investigate disagreement and explain uncertainty."
             if self.confirm else "Every strict reduction in primary loss becomes the incumbent."
         )
+        instructions = f"{protocol}\n{selection}"
+        if compare_explanations:
+            instructions = experiment_protocol(instructions, measured=bool(self._rows), remaining=remaining)
         return AdaptiveRequest(
-            goal=goal, protocol=f"{protocol}\n{selection}", remaining=remaining,
+            goal=goal, protocol=instructions, remaining=remaining,
             incumbent="none" if self.incumbent is None else str(self.incumbent),
             history=[deepcopy(initial), *self.history()],
             available=["experiment"] if remaining else [],

@@ -6,6 +6,7 @@ from math import isfinite
 
 from .verification import PairedCheck, check_pair, review_instructions
 from .model_roles import invoke_role, locked_agents
+from .experiment_contrast import experiment_protocol
 from .condition_audit import record_decision, review_measurement
 from .role_contracts import AdaptiveRequest
 
@@ -96,6 +97,7 @@ class AdaptiveStudy:
                                  "control. Negative paired loss difference favors the candidate. "
                                  "Use the results to interpret the screening ranking, which is fixed.")
             review_measurement(history)
+            protocol = experiment_protocol(protocol, measured=bool(history), remaining=budget)
             packet = AdaptiveRequest(goal=self.goal, protocol=protocol,
                                      history=history, incumbent=incumbent,
                                      remaining=budget, available=available)
