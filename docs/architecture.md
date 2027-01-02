@@ -7,6 +7,12 @@ the current planner and campaign runner to the design below.
 
 ## Testing a domain change
 
+The [offline audit](acceptance-results/README.md) added a project with
+public data by supplying a revision, an input alias and a replication target.
+A changed input required fresh approval and triggered a discrepancy.
+Use the [extension guide](workflows.md) to choose a project definition,
+skill, tool or independent reviewer for a new requirement.
+
 The [independent transfer protocol](independent-transfer.md) assigns the
 question and evidence to an external project. The researcher controls
 scope and permissions. A separate reviewer checks the evidence and a second

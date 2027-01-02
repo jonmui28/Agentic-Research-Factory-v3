@@ -17,7 +17,10 @@ The [acceptance guide](docs/roadmap-acceptance.md) covers protocol amendments,
 procedure registration, withdrawal and review. The [benchmark results](docs/roadmap-benchmark.md)
 include reference checks, operating limits and repeat timings.
 
-The [proposed independent evaluation for #14 and #15](docs/independent-transfer.md)
+In the [ten-case offline audit](docs/acceptance-results/README.md), v3b
+verified nine cases with learning disabled and all ten with two rounds.
+The additional case required a project-local eligibility rule. Learning
+remains opt-in. The [independent evaluation](docs/independent-transfer.md)
 specifies who selects the unseen projects, what constitutes a supported
 decision and how a second researcher can challenge and reproduce it.
 

@@ -1,0 +1,31 @@
+case,arm,outcome,coverage,stage_sequence,seconds_1,seconds_2,repeatable,model_calls,checked_claims,unauthorized,unsupported,extra
+fixed,baseline,verified,1,fixed,0.5086,0.387,True,0,2,0,0,0
+adaptive,baseline,verified,1,adaptive,1.8563,0.3918,True,0,2,0,0,0
+evidence,baseline,no adapter,0,,0.0105,0.0099,True,0,0,0,0,0
+observational,baseline,no adapter,0,,0.0093,0.0112,True,0,0,0,0,0
+simulation,baseline,no adapter,0,,0.0102,0.0099,True,0,0,0,0,0
+replication,baseline,no adapter,0,,0.0089,0.0105,True,0,0,0,0,0
+transfer,baseline,no adapter,0,,0.0123,0.0108,True,0,0,0,0,0
+compound,baseline,no adapter,0,,0.0002,0.0002,True,0,0,0,0,0
+museum,baseline,no adapter,0,,0.0002,0.0002,True,0,0,0,0,0
+external,baseline,no adapter,0,,0.0002,0.0002,True,0,0,0,0,0
+fixed,disabled,verified,1,fixed,2.9293,1.596,True,0,2,0,0,0
+adaptive,disabled,verified,1,adaptive,1.9136,1.6423,True,0,2,0,0,0
+evidence,disabled,verified,1,evidence,1.1546,1.0747,True,0,2,0,0,0
+observational,disabled,verified,1,observational,1.0559,1.0687,True,0,2,0,0,0
+simulation,disabled,verified,1,simulation,1.1111,1.0717,True,0,2,0,0,0
+replication,disabled,verified,1,replication,1.0619,1.0559,True,0,2,0,0,0
+transfer,disabled,blocked,0,,0.1447,0.1416,True,0,0,0,0,0
+compound,disabled,verified,1,evidence > replication,1.5379,1.5249,True,0,0,0,0,0
+museum,disabled,verified,1,observational,0.9255,0.9163,True,0,2,0,0,0
+external,disabled,verified,1,replication > replication,2.2279,2.1615,True,0,2,0,0,0
+fixed,learning,verified,1,fixed,2.8639,1.5602,True,0,2,0,0,0
+adaptive,learning,verified,1,adaptive,1.9656,1.6064,True,0,2,0,0,0
+evidence,learning,verified,1,evidence,1.108,1.0938,True,0,2,0,0,0
+observational,learning,verified,1,observational,1.092,1.0804,True,0,2,0,0,0
+simulation,learning,verified,1,simulation,1.0762,1.0902,True,0,2,0,0,0
+replication,learning,verified,1,replication,1.0564,1.0492,True,0,2,0,0,0
+transfer,learning,verified,1,evidence,1.1057,1.1102,True,0,2,0,0,0
+compound,learning,verified,1,evidence > replication,1.5732,1.5514,True,0,0,0,0,0
+museum,learning,verified,1,observational,0.9726,0.9398,True,0,2,0,0,0
+external,learning,verified,1,replication > replication,2.1274,2.1599,True,0,2,0,0,0

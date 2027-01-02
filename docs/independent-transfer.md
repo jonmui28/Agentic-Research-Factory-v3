@@ -1,8 +1,12 @@
 # Can a new researcher use v3b to reach a defensible decision?
 
-**Status** Proposed experiment for [#14](https://github.com/jonmui28/Agentic-Research-Factory-v3/issues/14)
-and [#15](https://github.com/jonmui28/Agentic-Research-Factory-v3/issues/15).
-The implementation candidate is [8236961](https://github.com/jonmui28/Agentic-Research-Factory-v3/commit/82369616c445d1392e318729e1786c2aef984029).
+**Status** The [offline audit](acceptance-results/README.md) covers the
+technical comparison for #14. Its public reference case was selected during
+development. The independently drawn extension in A and human sessions in B
+remain prospective for #15. The [study kit](../tests/acceptance/README.md)
+generates the schedule and scores the custodian's records. Use the
+[audit manifest](acceptance-results/freeze.json) for the implementation
+revision and freeze the study utilities separately.
 An independent custodian must seal the tasks and answer keys before the first scored run.
 
 The release decision is whether to offer the factory to another research team

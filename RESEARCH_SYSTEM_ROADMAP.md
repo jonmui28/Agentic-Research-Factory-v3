@@ -99,6 +99,13 @@ Each transition depends on the evidence and authority available.
 
 ## Local acceptance evidence
 
+The [comparison for #14](docs/acceptance-results/README.md) records the
+two archived campaign paths, all six current modes and four additional
+cases. Both configurations detected a deliberate discrepancy. The
+[study forms for #15](tests/acceptance/README.md) cover paired trials,
+researcher sessions and failure challenges. Independent case selection
+and researcher decisions remain outstanding.
+
 The [issue guide](docs/roadmap-acceptance.md) maps approval, execution and
 review to tests. The [offline comparison](docs/roadmap-benchmark.md)
 covers six modes, local learning, an evidence-dependent replication
