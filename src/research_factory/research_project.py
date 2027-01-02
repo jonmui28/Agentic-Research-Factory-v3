@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .role_contracts import Contract, ForecastText, ResearchRequest
-from .capability_contracts import Claim, Contrast, Requirement
+from .capability_contracts import Analysis, Claim, Contrast, Requirement
 
 MODES = {
     "fixed": r"fixed|predefined|predetermined|benchmark",
@@ -68,13 +68,15 @@ class Project(Contract):
     author: ForecastText
     revision: ForecastText
     protocol: Literal["exploratory", "confirmatory"] = "exploratory"
+    amends: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
+    amendment_reason: ForecastText | None = None
     hypotheses: list[ForecastText] = Field(default_factory=list)
     context: str = ""
     constraints: list[ForecastText] = Field(default_factory=list)
     references: list[ForecastText] = Field(default_factory=list)
     approved_code: list[ForecastText] = Field(default_factory=list)
     decisions_needed: list[ForecastText] = Field(default_factory=list)
-    allow: list[Literal["screen", "statistics", "campaign", "tracking", "remote", "network", "model"]] = Field(default_factory=list)
+    allow: list[Literal["screen", "statistics", "campaign", "tracking", "remote", "network", "model", "retrieval"]] = Field(default_factory=list)
     restricted: bool = True
     budget: int = Field(default=1, ge=0)
     stages: list[Stage] = Field(default_factory=list, max_length=8)
@@ -85,10 +87,14 @@ class Project(Contract):
     required_skills: list[str] = Field(default_factory=list)
     skill_rounds: int = Field(default=0, ge=0, le=4)
     examples: str | None = None
+    analysis: Analysis | None = None
+    share_input_layouts: bool = False
 
     @model_validator(mode="after")
     def validate_scope(self):
-        if self.restricted and set(self.allow) & {"network", "remote", "model"}:
+        if bool(self.amends) != bool(self.amendment_reason):
+            raise ValueError("Specify the prior digest and amendment reason together.")
+        if self.restricted and set(self.allow) & {"network", "remote", "model", "retrieval"}:
             raise ValueError("Restricted inputs cannot leave the project.")
         if self.requirements and self.stages:
             raise ValueError("Use either structured requirements or explicit stages.")
@@ -99,6 +105,9 @@ class Project(Contract):
             return self.stages
         text = f"{self.question} {self.goal}".lower()
         modes = [k for k, pattern in MODES.items() if re.search(pattern, text)]
+        if ("adaptive" in modes and "fixed" in modes and "benchmark" in text
+                and not re.search(r"fixed|predefined|predetermined", text)):
+            modes.remove("fixed")
         if len(modes) != 1:
             raise ValueError(f"Clarify the comparison and choose explicit stages. Candidate modes {modes}.")
         mode, = modes

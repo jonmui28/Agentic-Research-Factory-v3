@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from pydantic import model_validator, BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_validator
 
-from .capability_contracts import Blueprint, CompilerInput, Development, Program
+from .capability_contracts import Blueprint, CompilerInput, Development, FormulaProgram, FormulaTask, Program
 
 
 class Contract(BaseModel):
@@ -758,6 +758,8 @@ class ProjectAuditInput(PlanningContext):
 SCHEMAS: dict[str, type[Contract]] = {
     "workflow-context.v1": CompilerInput,
     "workflow-blueprint.v1": Blueprint,
+    "formula-task.v1": FormulaTask,
+    "formula-program.v1": FormulaProgram,
     "development-input.v1": Development,
     "numerical-program.v1": Program,
     "research-context.v1": PlanningContext,
@@ -818,6 +820,7 @@ LEGACY_METHOD_CONTRACTS = {
 
 AGENT_CONTRACTS = {
     "workflow_compiler": ("workflow-context.v1", "workflow-blueprint.v1"),
+    "formula_developer": ("formula-task.v1", "formula-program.v1"),
     "capability_developer": ("development-input.v1", "numerical-program.v1"),
     "work_mapper": ("research-context.v1", "research-route.v1"),
     "team_planner": ("team-input.v2", "team-proposal.v1"),

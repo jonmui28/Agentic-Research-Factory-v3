@@ -18,7 +18,7 @@ def _uses(root, pin):
             continue
         if digest(plan) != folder.name or plan["blockers"]:
             raise ValueError("Invalid reviewed plan.")
-        _check_approval(folder, folder.name, SimpleNamespace(author=plan["author"]))
+        _check_approval(folder, folder.name, SimpleNamespace(author=plan["author"], protocol=plan["protocol"]))
         history = inside(folder, "reviews")
         index = len(list(history.glob("*.json")))
         review = json.loads(inside(history, f"{index}.json").read_bytes())

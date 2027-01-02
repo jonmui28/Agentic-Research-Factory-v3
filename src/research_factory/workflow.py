@@ -15,6 +15,7 @@ from .research_project import MODES, Stage, digest, inside, load, write_new
 from .role_contracts import ResearchRoute
 from .workflow_learning import Challenge, learn, accepts
 from .workflow_science import SCHEMAS
+from . import analysis_tools, formula_skills
 
 
 def _library(root):
@@ -94,22 +95,38 @@ def _method_plan(root, project, stages):
         if stage.target and stage.mode not in ("fixed", "adaptive"):
             raise ValueError("Only approved campaigns can use remote compute.")
         key = f"{stage.mode}@{stage.skill_version}"
-        if stage.mode not in SCHEMAS and stage.mode not in ("adaptive", "fixed"):
+        if stage.mode not in compiler.MODES:
             raise ValueError("Unknown research mode.")
         selected = methods.resolve(catalog, key)
         method = selected[key]
+        if not method.owner.strip():
+            raise ValueError("Every runnable method requires an accountable owner.")
         skills.update(selected)
         done[stage.mode] = stage
         spent += stage.cost
         source = inside(root, stage.source)
         ops = [method.tool]
         extra = {}
-        if stage.mode in SCHEMAS:
+        if stage.mode == "replication" and not source.is_file():
+            extra.update(missing_reference=True, dependencies={}, design={"missing":stage.source})
+        elif stage.mode in compiler.CUSTOM:
+            tools.require(project, ops)
+            analysis_tools.adapt(root, project, stage)
+            extra["design"] = project.analysis.model_dump()
+        elif stage.mode in SCHEMAS:
             data = SCHEMAS[stage.mode].model_validate_json(source.read_bytes())
+            if stage.mode == "observational":
+                import re
+                if re.search(r"\b(?:caused by|caused|proves?|causal effect of|establish causality)\b",
+                             " ".join([project.question,project.goal,stage.reason,*project.hypotheses]), re.I):
+                    raise ValueError("Clarify a descriptive comparison. Paired rates cannot support causal claims.")
             if stage.mode == "simulation":
                 extra["design"] = data.model_dump()
             elif stage.mode == "replication":
                 extra["design"] = data.model_dump(exclude={"observations"})
+                extra["reference_digest"] = digest(data.model_dump())
+                extra["dependencies"] = {f: sha256_file(inside(root,f)) for f in data.required_files
+                                         if data.access_granted and inside(root,f).is_file()}
             elif stage.mode == "estimation":
                 extra["design"] = {**data.model_dump(exclude={"rows"}), "strata": len(data.rows),
                                    "direction": f"{data.second} minus {data.first}"}
@@ -149,26 +166,43 @@ def compile_plan(root, *, pinned=None, blueprint=None, model=False, partial=Fals
             if status == "protocol_only":
                 if item["capability"] == "discrimination@1" and not contrasts:
                     blockers.append("Supply a matched comparison and competing predictions.")
-            elif status != "ready_for_planning" and not (partial and item["needs"] == "evidence"):
-                blockers.append(f"{status} · {item['objective']}")
+            elif status != "ready_for_planning" and not (partial and (
+                    item["needs"] == "evidence" or status in ("requires_development", "requires_adaptation"))):
+                if status == "requires_authorization":
+                    blockers.append(f"Authorization needed for {item['objective']}. Confirm who can grant access.")
+                elif status == "requires_clarification":
+                    blockers.append(f"Clarify the comparison and time window for {item['objective']}")
+                else:
+                    blockers.append(f"{status} · {item['objective']}")
     if project.requirements and not project.stages:
         stages, route = [], None
     else:
         stages, route = _route(root, project)
     if not stages and not (decisions and all(d["status"] == "protocol_only" for d in decisions)):
         blockers.append("No executable stages. Review the design and outstanding requirements.")
-    names = ["research.json", *project.references, *project.approved_code, *[s.source for s in stages],
+    names = ["research.json", *project.references, *project.approved_code, *[s.source for s in stages
+             if s.mode != "replication" or inside(root,s.source).is_file()],
              *[s.target for s in stages if s.target]]
     if project.examples:
         names.append(project.examples)
     hashes = {name: sha256_file(inside(root, name)) for name in names}
     steps, skills, cost = _method_plan(root, project, stages)
     for step in steps:
+        if step["stage"].mode == "calculation" and not blockers:
+            info = formula_skills.develop(root, project, model=model, pinned=pinned is not None)
+            if info:
+                step.update(info)
+            else:
+                blockers.append("No verified arithmetic procedure. Review trials and skill round budget.")
+                for decision in decisions:
+                    if decision["capability"] == "calculation@1":
+                        decision["status"] = "requires_development"
+            continue
         if step["stage"].mode != "estimation" or blockers:
             continue
         scale = step["design"]["estimand"]
         if pinned is not None:
-            package = executable.registered(root, scale)
+            package = executable.candidate(root, scale)
             if not package:
                 raise ValueError("Missing approved skill.")
             executable.validate(package, scale)
@@ -181,9 +215,10 @@ def compile_plan(root, *, pinned=None, blueprint=None, model=False, partial=Fals
                     if decision["capability"] == "estimation@1" and decision["needs"] == "procedure":
                         decision["status"] = "requires_development"
                 continue
-            package = executable.registered(root, scale)
+            package = executable.candidate(root, scale)
         step["program_digest"] = digest(package)
-        step["registration_sha256"] = sha256_file(inside(executable.folder(root, scale), "registration.json"))
+        step["registration_digest"] = digest(dict(digest=digest(package), origin="local")) if not executable.registered(
+            root, scale) else digest(json.loads(inside(executable.folder(root, scale), "registration.json").read_bytes()))
         step["procedure"] = package["id"]
         step["verification_cases"] = len(package["tests"])
     learning = {}
@@ -194,11 +229,14 @@ def compile_plan(root, *, pinned=None, blueprint=None, model=False, partial=Fals
         if not profile:
             blockers.append("Eligibility skill unresolved. Inspect failed tests or provide a new method.")
         learning = {"profile": profile, "attempts": history if pinned is None else pinned["attempts"]}
+    if partial and any(d["status"] not in {"ready_for_planning","protocol_only"} for d in decisions):
+        assumptions.append("Partial scope. Deferred requirements remain unresolved and cannot support conclusions.")
     operations = tools.inventory()
     plan = dict(schema_version=2, question=project.question, goal=project.goal, author=project.author,
                 blueprint=blueprint, partial=partial, requirements=decisions, assumptions=assumptions,
                 contrasts=contrasts,
                 protocol=project.protocol, revision=project.revision, hypotheses=project.hypotheses,
+                amends=project.amends, amendment_reason=project.amendment_reason,
                 constraints=project.constraints, files=hashes, reviewed_plan=route, cost=cost,
                 budget=project.budget, permissions=project.allow, restricted=project.restricted,
                 steps=[{**s, "stage": s["stage"].model_dump()} for s in steps],
@@ -207,7 +245,17 @@ def compile_plan(root, *, pinned=None, blueprint=None, model=False, partial=Fals
                 environment={"python": sys.version, "platform": platform.system(),
                              **{p: version(p) for p in ("numpy", "scipy", "pydantic", "mlflow", "scikit-learn")}},
                 agents=digest(_manifest()), source={p.name: sha256_file(p) for p in Path(__file__).parent.glob("*.py")})
+    _validate_public_fields(plan)
     return plan, steps, project
+
+
+def _validate_public_fields(plan):
+    """Redact by omission. Refuse apparent credentials in any manifest field."""
+    import re
+    secret = re.compile(r"(?i)(?:bearer\s+\S+|(?:token|password|api[_-]?key|secret)\s*[:=]\s*\S+|"
+                        r"[a-z]+://[^/\s]+:[^/\s]+@|gh[pousr]_[a-zA-Z0-9]{20,}|-----BEGIN .*PRIVATE KEY)")
+    if secret.search(json.dumps(plan, ensure_ascii=False)):
+        raise ValueError("Remove credentials from project metadata before saving a plan.")
 
 
 def directory(root, key):
@@ -222,8 +270,16 @@ def render_plan(plan, key):
              f"Cost · {plan['cost']} of {plan['budget']} units",
              "Permissions · " + ", ".join(plan["permissions"]),
              f"Approval digest · `{key}`", "", "[Full specification and input hashes](plan.json)"]
+    lines += ["", "Researcher actions · approve, revise or stop. A revised proposal needs a new digest.",
+              "Handoffs · use run --limit 1 to inspect one stage at a time."]
+    if plan["protocol"] == "confirmatory":
+        lines.append("Confirmatory lock · amend the latest digest in a new revision with a written reason.")
     if plan.get("partial"):
-        lines += ["", "**Limited scope. Unresolved evidence questions remain unanswered.**"]
+        lines += ["", "**Limited scope. Deferred questions remain unanswered.**"]
+    if plan["amends"]:
+        lines += ["", "Amends " + plan["amends"], plan["amendment_reason"]]
+    if any(s.get("program_digest") for s in plan["steps"]):
+        lines += ["", "Approval also registers the listed verified procedures for local reuse."]
     for req in plan.get("requirements", []):
         lines += ["", f"- {req['status']} · {req['objective']}", f"  - Proposed check · {req['verification']}"]
     for contrast in plan.get("contrasts", []):
@@ -241,6 +297,10 @@ def render_plan(plan, key):
                       f"- Operations · {', '.join(item['operations'])}", f"- Cost · {stage['cost']}",
                       f"- Input · {stage['source']} ({item['input_type']})",
                       f"- Deliverable · {item['output_type']}", f"- Check · {item['check']}"])
+        if stage["mode"] == "observational":
+            lines.append("- Paired descriptive analysis only. Exclude incomplete units and check sensitivity.")
+        if stage["mode"] == "replication":
+            lines.append("- Check the pinned target and tolerance against fresh calculations and dependencies.")
         if stage["requires_direct"]:
             lines.append(f"- Requires direct evidence for {stage['requires_direct']}")
         if "procedure" in item:
@@ -274,6 +334,7 @@ def propose(root, *, blueprint=None, model=False, partial=False):
     design_only = not plan["steps"] and not plan["blockers"]
     return {"digest": key, "status": "blocked" if plan["blockers"] else "protocol_only" if design_only else "proposed",
             "summary": str(summary),
+            "questions": [x for x in plan["blockers"] if "Clarify" in x],
             "next_action": "Resolve blockers." if plan["blockers"] else
                            "Review protocol only." if design_only else "Review steps, permissions and inputs.",
             "plan": plan}
@@ -302,13 +363,63 @@ def _identity(name, author):
         raise ValueError("Independent reviewer required.")
 
 
+def _confirmatory_head(root):
+    chain = []
+    for entry in inside(root, "runs/_workflows").glob("*/approval.json"):
+        record = json.loads(inside(root, entry.relative_to(root)).read_bytes())
+        saved = json.loads(inside(directory(root, entry.parent.name), "plan.json").read_bytes())
+        if digest(saved) != entry.parent.name or record["digest"] != entry.parent.name:
+            raise ValueError("Changed approval history.")
+        if saved["protocol"] == "confirmatory":
+            chain.append((entry.parent.name, saved))
+    parents = {plan.get("amends") for _, plan in chain}
+    heads = [(k,p) for k,p in chain if k not in parents]
+    if chain and len(heads) != 1:
+        raise ValueError("Resolve competing confirmatory revisions.")
+    return heads[0] if heads else (None, None)
+
+
+def _register(root, step):
+    if step["stage"]["mode"] == "estimation":
+        scale = step["design"]["estimand"]
+        package = executable.candidate(root, scale)
+        if digest(package) != step["program_digest"]:
+            raise ValueError("Changed survey candidate.")
+        if not executable.registered(root, scale):
+            executable.install(root, scale, package, "local")
+    if step["stage"]["mode"] == "calculation":
+        base = inside(root, "plans/_skills/executable/formula-" + step["contract"])
+        target = inside(base, "skill.json")
+        package = json.loads(inside(base, "skill.json" if target.exists() else "candidate.json").read_bytes())
+        if digest(package) != step["program_digest"]:
+            raise ValueError("Changed formula candidate.")
+        if not target.exists():
+            write_new(target, package)
+
+
 def approve(root, key, reviewer, note):
     folder, plan, _, project = _verified(root, key)
     _identity(reviewer, project.author)
     if not note.strip():
         raise ValueError("Explain review of the protocol, scope and checks.")
+    _validate_public_fields({"reviewer":reviewer,"note":note})
+    if project.protocol == "confirmatory":
+        previous, locked = _confirmatory_head(root)
+        for file in inside(root,"runs/_workflows").glob("*/approval.json"):
+            historical = json.loads(inside(directory(root,file.parent.name),"plan.json").read_bytes())
+            if historical["protocol"] == "confirmatory" and historical["revision"] == project.revision:
+                raise ValueError("Amend the protocol under a previously unused revision.")
+        if (project.amends != previous or (locked and locked["revision"] == project.revision)
+                or (locked and (not project.amendment_reason or not project.amendment_reason.strip()))):
+            raise ValueError("Amend the latest confirmatory digest with a new revision and written reason.")
+    elif project.amends:
+        raise ValueError("Only confirmatory plans can amend an existing lock.")
+    if inside(folder, "decision.json").exists():
+        raise ValueError("Withdrawn plan. Submit a new revision.")
     record = {"digest": key, "reviewer": reviewer, "note": note, "at": datetime.now(timezone.utc).isoformat()}
     write_new(inside(folder, "approval.json"), record)
+    for step in plan["steps"]:
+        _register(root, step)
     if plan["learning"]:
         profile = plan["learning"]["profile"]
         dest = inside(root, f"plans/_skills/eligibility/{digest(profile)}.json")
@@ -347,6 +458,8 @@ def _execute(root, folder, project, plan, step, results):
         if decision.get("status") != "direct":
             return {"status": "blocked", "next_action": "Obtain direct evidence for the requested comparison."}
     data = None
+    if step.get("missing_reference"):
+        return {"status":"blocked", "next_action":"Restore authorized reference data and submit a new plan."}
     if stage.mode in SCHEMAS:
         data = SCHEMAS[stage.mode].model_validate_json(inside(root, stage.source).read_bytes())
         if stage.comparison_filter:
@@ -355,6 +468,19 @@ def _execute(root, folder, project, plan, step, results):
                 if row.comparison == stage.comparison_filter and not accepts(rule, row.attributes):
                     row.verified = False
     result = tools.dispatch(root, project, step, data, inside(folder, "batches"))
+    if stage.mode == "observational":
+        result["review_scope"] = {"comparison":data.comparisons, "before":data.before, "after":data.after,
+                                  "weighting":"equal unit", "missingness":"complete paired units",
+                                  "sensitivity":"omit each unit and compare pooled rates",
+                                  "interpretation":"descriptive"}
+    if stage.mode == "replication" and not step.get("missing_reference"):
+        result = {**result, "input_digest":plan["files"][stage.source]}
+    if stage.mode == "replication":
+        result = {**result, "input_hashes":step["dependencies"], "environment":plan["environment"],
+                  "reference_digest":step.get("reference_digest"), "protocol_revision":plan["revision"]}
+    if plan["partial"]:
+        result = {**result, "deferred": [r["objective"] for r in plan["requirements"]
+                                       if r["status"] not in {"ready_for_planning", "protocol_only"}]}
     if stage.claims:
         checks = [_check_claim(result, claim, plan["files"][stage.source]) for claim in stage.claims]
         result["numeric_checks"] = checks
@@ -381,7 +507,30 @@ def _check_claim(result, claim, source):
             "status": "verified" if ok else "rejected"}
 
 
+def decide(root, key, actor, action, note):
+    """Record a stop or requested revision, including for a blocked proposal."""
+    folder = directory(root, key)
+    plan = json.loads(inside(folder, "plan.json").read_bytes())
+    if digest(plan) != key or action not in {"stop","revise"} or not note.strip():
+        raise ValueError("Select a valid proposal, decision and reason.")
+    _validate_public_fields({"researcher":actor,"note":note})
+    actor = actor.strip()
+    if not actor or actor.casefold() != plan["author"].strip().casefold():
+        raise ValueError("Only the named researcher can withdraw a plan.")
+    with inside(folder, "active.lock").open("x") as lock:
+        try:
+            record = dict(digest=key, decision=action, researcher=actor, note=note,
+                          at=datetime.now(timezone.utc).isoformat())
+            write_new(inside(folder, "decision.json"), record)
+        finally:
+            lock.close()
+            inside(folder, "active.lock").unlink()
+    return record
+
+
 def _check_approval(folder, key, project):
+    if inside(folder, "decision.json").exists():
+        raise ValueError("Withdrawn plan. Submit a new revision.")
     approval = inside(folder, "approval.json")
     if not approval.exists():
         raise ValueError("Explicit approval required.")
@@ -389,6 +538,8 @@ def _check_approval(folder, key, project):
     if signed.get("digest") != key or not signed.get("note", "").strip() or not signed.get("at"):
         raise ValueError("Approval mismatch.")
     _identity(signed["reviewer"], project.author)
+    if project.protocol == "confirmatory" and _confirmatory_head(folder.parents[2])[0] != key:
+        raise ValueError("Superseded confirmatory approval.")
 
 
 def run(root, key, limit=6):
@@ -400,6 +551,7 @@ def run(root, key, limit=6):
     with lock.open("x"):
         pass
     try:
+        _check_approval(folder, key, project)
         results = _artifacts(folder, steps)
         for step in steps[len(results):len(results)+limit]:
             if any(r.get("status") == "blocked" for r in results.values()):
@@ -434,13 +586,25 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
     results = _artifacts(folder, steps)
     if not note.strip() or verdict not in {"accept", "revise", "reject"}:
         raise ValueError("Supply a verdict and explain the evidence or requested revision.")
+    if verdict == "accept":
+        import re
+        if any("observational" == mode for mode in results) and re.search(
+                r"\b(?:caused by|caused|proves?|establishes causality|causal effect of)\b", note, re.I):
+            raise ValueError("Reject unsupported causal attribution in a descriptive review.")
     if not results or digest(results) != evidence_digest or not inside(folder, "approval.json").exists():
         raise ValueError("Check the approved evidence digest.")
+    _validate_public_fields({"reviewer":reviewer,"note":note})
     if verdict == "accept" and (len(results) != len(steps) or any(r.get("status") == "blocked" for r in results.values())):
         raise ValueError("Incomplete evidence. Request revision.")
+    if verdict == "accept" and any(r.get("status") == "discrepancy" for r in results.values()):
+        raise ValueError("Resolve the replication discrepancy before acceptance.")
     history = inside(folder, "reviews")
     history.mkdir(exist_ok=True)
     n = len(list(history.glob("*.json"))) + 1
+    if verdict == "accept" and n > 1:
+        last = json.loads(inside(history, f"{n-1}.json").read_bytes())
+        if last["verdict"] != "accept":
+            raise ValueError("Unresolved disagreement. Submit a revised plan before acceptance.")
     record = dict(verdict=verdict, reviewer=reviewer, note=note, evidence_digest=evidence_digest,
                   at=datetime.now(timezone.utc).isoformat())
     write_new(inside(history, f"{n}.json"), record)
@@ -453,6 +617,19 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
     lines.extend("- Assumption · " + text for text in plan["assumptions"])
     for mode, result in results.items():
         lines.extend(["", f"### [{mode}](../{mode}.json)"])
+        lines.extend([f"- Source · {sha256_file(inside(folder, mode + '.json'))}",
+                      f"- Scope · {project.protocol} · {project.revision}",
+                      "- Limit · " + _LIMITS[mode]])
+        if mode == "replication":
+            result = {**result, "reviewer_disposition":verdict}
+            lines += [f"- Reviewer disposition · {verdict} by {reviewer}",
+                      "", "```json", json.dumps(dict(comparison=result, environment=plan["environment"],
+                           inputs=plan["files"], dependencies=plan["steps"][list(results).index(mode)]["dependencies"]),
+                           indent=2, sort_keys=True), "```"]
+        step = next(s for s in plan["steps"] if s["stage"]["mode"] == mode)
+        lines.append(f"- Input digest · {plan['files'].get(step['stage']['source'], 'missing')}")
+        if mode in compiler.CUSTOM:
+            lines.extend(["", "```json", json.dumps(result, indent=2, sort_keys=True), "```"])
         for check in result.get("numeric_checks", []):
             lines.append(f"- {check['status']} · {check['field']} claimed {check['value']}, computed {check['computed']}")
         if mode == "estimation":
@@ -469,6 +646,8 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
                 for row in item["evidence"]:
                     lines.append(f"  - {row['source']} · {row['locator']} · {row['reason']}")
             if item.get("status") == "estimated":
+                lines.append(f"  - Direction · {item['direction']}, omission range {item['leave_one_out_range']}, "
+                             f"exposure-weighted difference {item['sensitivity']['pooled_difference']:.5g}")
                 lines.append(f"  - Mean paired difference {item['difference']:.5g} per {result['unit']}, "
                              f"95% interval {item['ci95']}, {item['pairs']} pairs, "
                              f"{item['excluded_units']} excluded units")
@@ -491,6 +670,10 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
             lines.append(f"- {result['next_action']}")
         lines.extend("- " + limitation for limitation in result.get("limitations", []))
     lines += ["", "## Review history"]
+    if n > 1:
+        lines.append("Earlier objections remain on record. Check the discussion before relying on any finding.")
+    if n > 1:
+        lines.append("Earlier objections remain on record. Reconcile them explicitly before relying on findings.")
     for i in range(1, n+1):
         entry = json.loads(inside(history, f"{i}.json").read_bytes())
         lines.extend(["", f"[{entry['verdict']}]({i}.json) by {entry['reviewer']}", entry["note"]])
@@ -500,3 +683,16 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
     with report.open("x", encoding="utf-8") as stream:
         stream.write("\n".join(lines) + "\n")
     return {"verdict": verdict, "report": str(report)}
+
+
+_LIMITS = {
+    "fixed": "Limited to the approved schedule and observations.",
+    "adaptive": "Search-selected measurements require independent confirmation.",
+    "evidence": "Coverage depends on the supplied records and eligibility decisions.",
+    "simulation": "Conditional on the declared data-generating model.",
+    "estimation": "Coverage depends on the sampling design.",
+    "replication": "Recomputed arithmetic checks the supplied observations only.",
+    "observational": "Descriptive paired differences cannot establish causation.",
+    "calculation": "Arithmetic checks depend on the reviewed equation and input mapping.",
+    "source_audit": "Documentary priority depends on available records."
+}

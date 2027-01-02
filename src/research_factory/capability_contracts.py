@@ -101,11 +101,89 @@ class CompilerInput(Strict):
     route: list[str]
 
 
+class Equation(Strict):
+    label: Text
+    expression: Text
+
+
+class Formula(Strict):
+    kind: Literal["formula"]
+    paths: list[Text] = Field(min_length=1, max_length=32)
+    equations: list[Equation] = Field(min_length=1, max_length=8)
+
+
+class Allocation(Strict):
+    kind: Literal["allocation"]
+    weights: Text
+    costs: Text
+    budget: Text
+    minimum: int = Field(ge=1, le=1000)
+    maximum: int = Field(ge=1, le=1000)
+    term: Text
+
+
+class Spectrum(Strict):
+    kind: Literal["spectrum"]
+    series: Text
+    shortest: float = Field(ge=2)
+    longest: float = Field(gt=2)
+
+
+class Location(Strict):
+    label: Text
+    x: float
+    y: float
+
+
+class Spatial(Strict):
+    kind: Literal["spatial"]
+    observations: Text
+    predict: list[Location] = Field(min_length=1, max_length=64)
+    threshold: float
+
+
+class Citation(Strict):
+    identifier: Text
+    date: Text
+    locator: Text
+    quote: Text
+    relation: Literal["supports", "context", "dependent"]
+    cites: list[Text]
+
+
+class SourceAudit(Strict):
+    kind: Literal["sources"]
+    citations: list[Citation] = Field(min_length=2, max_length=24)
+    gaps: list[Text] = Field(min_length=1, max_length=12)
+
+
+Analysis = Formula | Allocation | Spectrum | Spatial | SourceAudit
+
+
+class FormulaTask(Strict):
+    variables: int
+    expressions: list[str]
+    previous: list[str]
+    failures: list[str]
+
+
+class FormulaProgram(Strict):
+    postfix: list[Text] = Field(min_length=1, max_length=8)
+
+
 class Blueprint(Strict):
     requirements: list[Requirement] = Field(min_length=1, max_length=20)
     contrasts: list[Contrast] = Field(max_length=5)
     survey: Survey | None
     assumptions: list[Text]
+    analysis: Analysis | None
+
+    @model_validator(mode="before")
+    @classmethod
+    def legacy(cls, value):
+        if isinstance(value, dict) and "analysis" not in value:
+            return dict(value, analysis=None)
+        return value
 
 
 class Claim(Strict):

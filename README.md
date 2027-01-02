@@ -13,6 +13,10 @@ search might need another measurement. An injury review might need to check
 whether two papers describe the same cohort before counting the evidence.
 Those decisions call for different workflows within the same system.
 
+The [acceptance guide](docs/roadmap-acceptance.md) covers protocol amendments,
+procedure registration, withdrawal and review. The [benchmark results](docs/roadmap-benchmark.md)
+include reference checks, operating limits and repeat timings.
+
 ## What works today
 
 - **Plan research.** Use `research-factory campaign plan --request requests/request.md`
@@ -27,7 +31,7 @@ Those decisions call for different workflows within the same system.
   The researcher must prepare and approve a charter before execution.
 
 - **Compose research workflows.** Use `research-factory workflow plan`
-  in a project with `research.json`. The new runner supports seven bounded
+  in a project with `research.json`. The new runner supports nine bounded
   modes, independent review records and approval tied to the plan digest.
   Start with the [offline example and migration guide](docs/workflows.md).
   The [benchmark](docs/workflow-benchmark.md) measures execution on small
@@ -36,7 +40,8 @@ Those decisions call for different workflows within the same system.
   requirements and competing experimental predictions. The
   [capability guide](docs/capabilities.md) explains how to develop a
   bounded numerical procedure, independently check its results and
-  reuse it in another project after review.
+  reuse it in another project after review. The [breadth benchmark](tests/breadth/README.md)
+  measures method selection, execution, scope and transfer separately.
 
 See the [research overview](docs/agentic-research-factory-overview.md),
 [four-layer architecture](docs/architecture.md) and

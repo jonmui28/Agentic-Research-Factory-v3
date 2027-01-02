@@ -8,7 +8,8 @@ from .model_roles import invoke_role
 from .research_project import Stage, digest, inside, write_new, load, request_for_planning
 from .workflow_science import SCHEMAS
 
-MODES = set(SCHEMAS) | {"fixed", "adaptive"}
+CUSTOM = {"calculation", "source_audit"}
+MODES = set(SCHEMAS) | {"fixed", "adaptive"} | CUSTOM
 
 
 def discriminate(contrasts):
@@ -45,6 +46,10 @@ def resolve(project, root):
             status = "requires_evidence"
         elif method.tool not in project.allow:
             status = "requires_authorization"
+        elif method.name in CUSTOM and not project.analysis:
+            status = "requires_clarification"
+        elif method.name in SCHEMAS and not _compatible(root, source, method.name):
+            status = "requires_adaptation"
         else:
             status = "ready_for_planning"
             mode = method.name
@@ -54,8 +59,31 @@ def resolve(project, root):
                 stages[mode] = Stage(mode=mode, source=source, reason=need.objective,
                                      cost=max(1, project.budget) if mode in ("fixed", "adaptive") else 1)
             stages[mode].route_steps.extend(need.route_steps)
-        decisions.append({**need.model_dump(), "status": status})
+        decision = {**need.model_dump(), "status": status}
+        if status == "requires_adaptation":
+            decision["expected_schema"] = method.inputs
+            decision["next_action"] = "Bind a compatible source or use an explicit calculation mapping."
+        decisions.append(decision)
     return list(stages.values()), decisions
+
+
+def _compatible(root, source, mode):
+    from pydantic import ValidationError
+    try:
+        SCHEMAS[mode].model_validate_json(inside(root, source).read_bytes())
+    except ValidationError:
+        return False
+    return True
+
+
+def _layout(data, depth=0):
+    if depth >= 3:
+        return type(data).__name__
+    if isinstance(data, dict):
+        return {k: _layout(v, depth+1) for k, v in list(data.items())[:32]}
+    if isinstance(data, list):
+        return [len(data), _layout(data[0], depth+1) if data else "empty"]
+    return type(data).__name__
 
 
 def _packet(root, project):
@@ -67,6 +95,14 @@ def _packet(root, project):
                  for i, s in enumerate(saved["route"]["steps"], 1)]
     supported = [f"{m.key} produces {m.output} from {m.inputs}. {m.purpose}"
                  for m in methods.builtins().values() if m.name in MODES | {"discrimination"}]
+    for alias, name in (project.inputs.items() if project.share_input_layouts else ()):
+        path = inside(root, name)
+        if path.is_file() and path.stat().st_size <= 1_000_000 and path.suffix.lower() == ".json":
+            try:
+                layout = _layout(json.loads(path.read_bytes()))
+            except (ValueError, UnicodeError, RecursionError):
+                continue
+            supported.append(f"Input {alias} layout (arrays show length then item type): {json.dumps(layout)}")
     return dict(question=request.question, goal=project.goal, context=request.context,
                 constraints=request.constraints, available_inputs=list(project.inputs), supported=supported, route=route)
 
@@ -74,7 +110,7 @@ def _packet(root, project):
 def discover(root):
     project = load(root)
     workflow_tools.require(project, ["model", "network"])
-    if project.stages or project.requirements:
+    if project.stages or project.requirements or project.analysis:
         raise ValueError("Discovery requires an unbound project.")
     packet = _packet(root, project)
     trace = {}
@@ -100,9 +136,11 @@ def bind(root, project, key):
             or saved["input_digest"] != digest(_packet(root, project))):
         raise ValueError("Stale or changed blueprint.")
     spec = Blueprint.model_validate(saved["blueprint"])
-    if project.stages or project.requirements:
+    if project.stages or project.requirements or project.analysis:
         raise ValueError("Cannot replace existing bindings.")
     if spec.survey:
+        if spec.analysis is not None:
+            raise ValueError("Separate survey extraction and custom calculation requests.")
         a, b = spec.survey.first, spec.survey.second
         if all(len(g) == 4 and g.isdecimal() for g in (a, b)) and int(a) > int(b):
             spec.survey.first, spec.survey.second = b, a
@@ -117,5 +155,6 @@ def bind(root, project, key):
             raise ValueError("Extracted evidence changed.")
         project.inputs["survey"] = file
     project.requirements = spec.requirements
+    project.analysis = spec.analysis
     project.contrasts.extend(spec.contrasts)
     return project, spec.assumptions

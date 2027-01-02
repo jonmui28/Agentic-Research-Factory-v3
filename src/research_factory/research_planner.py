@@ -13,7 +13,7 @@ def planning_catalog() -> dict:
     follow_up_roles = []
     for name in AGENT_CONTRACTS:
         if name in {"research_planner", "work_mapper", "team_planner", "project_specialist", "capability_reviewer",
-                    "workflow_compiler", "capability_developer"}:
+                    "workflow_compiler", "capability_developer", "formula_developer"}:
             continue
         heading = load_role(name).instructions.splitlines()[0].removeprefix("# ").strip()
         follow_up_roles.append({"role": name, "capability": heading})

@@ -107,6 +107,17 @@ def validate(package, scale):
     return program
 
 
+def candidate(root, scale):
+    package = registered(root, scale)
+    if package:
+        return package
+    path = inside(root, f"plans/_skills/executable/{name(scale)}/candidate.json")
+    if path.exists():
+        proposal = json.loads(path.read_bytes())
+        validate(proposal, scale)
+        return proposal
+
+
 def registered(root, scale):
     base = folder(root, scale)
     if not base.exists():
@@ -129,7 +140,7 @@ def install(root, scale, package, origin):
 
 def develop(root, project, scale, *, model=False, developer=None):
     require(project, ["statistics"])
-    existing = registered(root, scale)
+    existing = candidate(root, scale)
     if existing:
         validate(existing, scale)
         return {"status": "reused", "id": name(scale), "digest": digest(existing)}
@@ -159,7 +170,7 @@ def develop(root, project, scale, *, model=False, developer=None):
             write_new(record, trial)
         if not failed:
             package = bundle(scale, program, tests, history)
-            install(root, scale, package, "local")
+            write_new(inside(base, "candidate.json"), package)
             return dict(status="verified", id=name(scale), digest=digest(package), attempts=history)
         if program == previous:
             break

@@ -97,6 +97,15 @@ Each transition depends on the evidence and authority available.
 - [#14](https://github.com/jonmui28/Agentic-Research-Factory-v3/issues/14) Compare the baseline, the new planner with learning disabled
   and the bounded learning path on the same tasks. Publish migration guidance.
 
+## Local acceptance evidence
+
+The [issue guide](docs/roadmap-acceptance.md) maps approval, execution and
+review to tests. The [offline comparison](docs/roadmap-benchmark.md)
+covers six modes, local learning, an evidence-dependent replication
+and a separate museum project. The [breadth study](tests/breadth/rerun.md)
+reports model-assisted performance on known cases. Independently selected
+scientific problems are still needed to measure transfer.
+
 ## Release criteria
 
 Before evaluating the system, specify acceptable routes, required checks,

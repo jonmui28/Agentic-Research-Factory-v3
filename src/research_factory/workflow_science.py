@@ -2,6 +2,9 @@
 import json
 import math
 import tempfile
+import sys
+from fractions import Fraction
+from .approval import sha256_file
 from collections import defaultdict
 from pathlib import Path
 from statistics import fmean, NormalDist, stdev
@@ -85,11 +88,15 @@ class Panel(Contract):
     confounders: list[ForecastText]
     rows: list[Observation]
     estimand: Literal["paired_rate_difference"] = "paired_rate_difference"
+    interpretation: Literal["descriptive"] = "descriptive"
 
     @model_validator(mode="after")
     def distinct(self):
-        if self.before.casefold() == self.after.casefold():
-            raise ValueError("Clarify distinct observation windows.")
+        if (self.before.casefold() == self.after.casefold() or
+                any(w.casefold() in {"unknown","unspecified","unclear","tbd","?"} for w in (self.before,self.after))):
+            raise ValueError("Clarify distinct observation windows with the researcher.")
+        if len(set(self.comparisons)) != len(self.comparisons):
+            raise ValueError("Specify distinct comparisons.")
         return self
 
 
@@ -102,8 +109,13 @@ def analyze(data):
                 groups[r.unit][r.period].append(r)
         pairs = []
         totals = {p: {"events": 0, "exposure": 0.0} for p in ("before", "after")}
+        exclusions = defaultdict(int)
         for periods in groups.values():
-            if len(periods) != 2 or any(r.events is None or not r.exposure for rows in periods.values() for r in rows):
+            if len(periods) != 2:
+                exclusions["missing_window"] += 1
+                continue
+            if any(r.events is None or not r.exposure for rows in periods.values() for r in rows):
+                exclusions["missing_count_or_exposure"] += 1
                 continue
             rates = {}
             for p, rows in periods.items():
@@ -114,12 +126,15 @@ def analyze(data):
                 rates[p] = count / duration
             pairs.append(rates["after"] - rates["before"])
         n = len(pairs)
-        result = results[key] = dict(pairs=n, excluded_units=len(groups)-n, totals=totals,
+        result = results[key] = dict(pairs=n, excluded_units=len(groups)-n, totals=totals, exclusions=dict(exclusions),
                                      status="insufficient_evidence", next_action="Obtain complete paired exposures.")
         if n >= 2:
             diff = fmean(pairs)
             half = float(t.ppf(.975, n-1)) * stdev(pairs) / math.sqrt(n)
             result.update(status="estimated", difference=diff, ci95=[diff-half, diff+half],
+                          direction="increase" if diff-half > 0 else "decrease" if diff+half < 0 else "unresolved",
+                          sensitivity={"pooled_difference": totals["after"]["events"]/totals["after"]["exposure"]
+                                       - totals["before"]["events"]/totals["before"]["exposure"]},
                           leave_one_out_range=[(sum(pairs)-max(pairs))/(n-1), (sum(pairs)-min(pairs))/(n-1)],
                           next_action="Check confounding and sensitivity to excluded units.")
     return {"decisions": results, "unadjusted_confounders": data.confounders,
@@ -182,6 +197,9 @@ def simulate(data, checkpoint):
 
 
 class Reference(Contract):
+    required_files: list[ForecastText] = Field(default_factory=list)
+    access_granted: bool = True
+    source_version: ForecastText = "supplied snapshot"
     target: float
     tolerance: float = Field(ge=0)
     observations: list[float] | None = None
@@ -189,14 +207,23 @@ class Reference(Contract):
 
 
 def replicate(data, parent):
+    if not data.access_granted:
+        return {"status": "blocked", "next_action": "Obtain permission for the original evidence."}
     if not data.observations:
         return {"status": "blocked", "next_action": "Supply authorized original observations."}
     with tempfile.TemporaryDirectory(dir=parent) as temp:
         path = Path(temp) / "observations.json"
         write_new(path, data.observations)
         observed = fmean(json.loads(path.read_bytes()))
+    independent = float(sum(map(Fraction.from_float, data.observations))/len(data.observations))
+    if not math.isclose(independent, observed, abs_tol=1e-12, rel_tol=1e-12):
+        raise ValueError("Independent replication disagreement.")
     delta = observed - data.target
     return dict(status="match" if abs(delta) <= data.tolerance else "discrepancy",
+                protocol=data.protocol, source_version=data.source_version, python=sys.version,
+                implementation=sha256_file(Path(__file__)), sample_size=len(data.observations),
+                observations_digest=digest(data.observations), independent_mean=independent,
+                independent_check="passed", reviewer_disposition="pending",
                 reference=data.target, recomputed=observed, deviation=delta, tolerance=data.tolerance,
                 standard_error=stdev(data.observations)/math.sqrt(len(data.observations))
                 if len(data.observations) > 1 else None,

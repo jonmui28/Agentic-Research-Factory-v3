@@ -81,6 +81,12 @@ def consult(name, payload, run_role, *args):
 def builtins():
     methods = [advisory(name) for name in CHECKS]
     methods.extend([
+        Method("calculation", "Develop a constrained numerical calculation",
+               "Adapt named inputs and compose a bounded arithmetic procedure.",
+               "Verify synthetic trials and independently recalculate results.", "numeric", "analysis", "statistics"),
+        Method("source_audit", "Check direct and dependent documentary evidence",
+               "Bind excerpts to source identifiers, dates and locators.",
+               "Verify quotations and dependencies. Preserve missing records.", "records", "audit", "screen"),
         Method("estimation", "Estimate a stratified binary contrast", "Run the verified population expansion.",
                "Recompute the estimates and simultaneous bounds independently.", "survey", "contrast", "statistics"),
         Method("discrimination", "Choose an experiment separating rival explanations",

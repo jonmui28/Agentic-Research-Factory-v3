@@ -15,34 +15,52 @@ class Tool:
     output_schema: str
     effect: str
     version: int = 1
+    boundary: str = "local"
+    audit: str = "operations.jsonl"
 
 
 TOOLS = {t.operation: t for t in (
-    Tool("screen", "corpus", "coverage", "read local documents and extraction records"),
-    Tool("statistics", "panel|scenarios|reference|survey", "estimates|power|comparison|contrast", "compute locally"),
+    Tool("screen", "corpus|records", "coverage|audit", "read local documents and extraction records"),
+    Tool("statistics", "panel|scenarios|reference|survey|numeric", "estimates|power|comparison|contrast|analysis", "compute locally"),
     Tool("campaign", "charter", "campaign", "execute approved Python code"),
-    Tool("remote", "charter", "campaign", "stage inputs and submit approved SSH job"),
+    Tool("remote", "charter", "campaign", "stage inputs and submit approved SSH job", boundary="remote"),
     Tool("tracking", "result", "run", "record artifacts in MLflow"),
-    Tool("model", "question", "advice", "external model consultation"),
-    Tool("network", "request", "response", "external data transfer"),
+    Tool("model", "question", "advice", "external model consultation", boundary="external", audit="role trace"),
+    Tool("network", "request", "response", "external data transfer", boundary="external"),
+    Tool("retrieval", "queries", "source ledger", "retrieve literature through the approved research role",
+         boundary="external", audit="role trace"),
 )}
 
 
 def inventory():
-    available = {"git": bool(shutil.which("git")), "R": bool(shutil.which("Rscript")),
+    import sys
+    available = {"python": bool(sys.executable), "git": bool(shutil.which("git")), "R": bool(shutil.which("Rscript")),
                  "tracking": importlib.util.find_spec("mlflow") is not None,
                  "remote": bool(shutil.which("ssh")), "model": bool(shutil.which("codex"))}
     return {k: {**asdict(v), "available": available.get(k, True)} for k, v in TOOLS.items()} | {
-        k: {"available": available[k], "execution": "discovery only"} for k in ("git", "R")}
+        k: {"available": available[k], "execution": "discovery only"} for k in ("git", "R", "python")}
 
 
 def require(project, operations):
     available = inventory()
     for op in operations:
-        if op not in TOOLS or op not in project.allow:
+        if (op not in TOOLS or op not in project.allow
+                or project.restricted and op in {"model", "remote", "network", "retrieval"}):
             raise ValueError(f"Permission required for {op}.")
         if not available[op]["available"]:
             raise ValueError(f"Missing {op} dependency. Configure it or select a local alternative.")
+
+
+def literature(root, request, trace):
+    """A supplied-corpus consultation still uses the external model."""
+    from .research_project import load
+    from .model_roles import invoke_role
+    project = load(root)
+    ops = ["model", "network", "screen"]
+    if not request.get("documents"):
+        ops.append("retrieval")
+    require(project, ops)
+    return invoke_role("literature_researcher", request, trace)
 
 
 def campaign_files(root, stage):
@@ -91,8 +109,25 @@ def measure(root, stage):
 
 def dispatch(root, project, step, data, checkpoint):
     from . import workflow_science as science
+    from .research_project import load
+    from .workflow import _check_approval, _verified
+    # Resolve authority from the current project, even for a direct dispatch.
+    current = load(root)
+    require(current, step["operations"])
+    if current.allow != project.allow or current.restricted != project.restricted:
+        raise ValueError("Changed project permissions or inputs.")
     require(project, step["operations"])
     stage = step["stage"]
+    if stage.mode not in ("adaptive","fixed"):
+        from .methods import builtins
+        method = builtins().get(f"{stage.mode}@{stage.skill_version}")
+        if not method or step["operations"] != [method.tool]:
+            raise ValueError("Changed execution boundary.")
+        require(current, [method.tool])
+    if stage.mode in ("calculation", "source_audit"):
+        from .analysis_tools import execute
+        require(project, ["statistics" if stage.mode == "calculation" else "screen"])
+        return execute(root, project, step)
     if stage.mode == "estimation":
         from .executable_skills import apply_verified
         return apply_verified(root, data, step["program_digest"])
@@ -100,13 +135,25 @@ def dispatch(root, project, step, data, checkpoint):
         ops, _ = campaign_files(root, stage)
         if ops != step["operations"]:
             raise ValueError("Changed execution boundary.")
+        if checkpoint is None:
+            raise ValueError("Explicit approval required for campaign execution.")
+        folder, _, approved, _ = _verified(root, checkpoint.parent.name)
+        _check_approval(folder, folder.name, current)
+        if checkpoint.parent.resolve() != folder or step not in approved:
+            raise ValueError("Campaign outside the approved plan.")
         return measure(root, stage)
     if stage.mode == "simulation":
         return science.simulate(data, checkpoint)
     if stage.mode == "replication":
+        if not data.access_granted:
+            return science.replicate(data, checkpoint.parent)
+        if set(step["dependencies"]) != set(data.required_files):
+            return {"status": "blocked", "next_action": "Restore authorized reference files and review a new plan.",
+                    "missing": sorted(set(data.required_files)-set(step["dependencies"]))}
         return science.replicate(data, checkpoint.parent)
     if stage.mode == "observational":
         return science.analyze(data)
     if stage.mode == "evidence":
+        require(current, ["screen"])
         return science.synthesize(data)
     raise ValueError("No tool for this stage.")

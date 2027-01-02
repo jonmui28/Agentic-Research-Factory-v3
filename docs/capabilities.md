@@ -16,7 +16,10 @@ research-factory workflow plan --blueprint $blueprint --model-developer
 
 Discovery sends the question, goal, context, hypotheses, reference text,
 constraints, open decisions, declared input names, available methods and
-any advisory route to the compiler. It saves a draft under
+any advisory route to the compiler. With `share_input_layouts: true`, it
+also sends a bounded JSON shape summary including object keys, array sizes
+and sample types. Keep this off for sensitive keys or category names.
+It saves a draft under
 `plans/_blueprints/`. Review every transcription, sampling assumption and
 comparison. A changed prompt or reference invalidates the draft. To correct
 a draft, revise the source and rediscover or specify the requirements offline.
@@ -31,10 +34,62 @@ declared changes. Reviewers still judge whether the comparisons actually
 separate the explanations.
 
 The default blocks unresolved requirements. Use `--partial` only after
-checking that a separately declared evidence question is independent of
+checking that a separately declared evidence, development or adaptation gap is independent of
 the executable work. It remains visible in the plan and report. This flag
 cannot waive a missing procedure input, required permission, open decision
 or reviewed route dependency.
+
+## Compose a new calculation
+
+The compiler can propose `calculation@1` with output `analysis`. It maps
+field paths into an arithmetic specification. Inspect variable order,
+units, denominators and comparison direction. A source path of `$` means
+the whole JSON document. A path such as `van.1.litres` reads an array
+element by zero-based index. File paths remain project-relative.
+
+For a local example, put `{"electricity":245,"delivered":70}` in
+`meter.json` and use this `research.json` in the same project.
+
+```json
+{
+  "schema_version": 1, "revision": "1", "author": "Analyst",
+  "question": "How many kWh per parcel were used this month?",
+  "goal": "Measure depot-wide energy intensity",
+  "allow": ["statistics"], "skill_rounds": 2,
+  "stages": [{"mode": "calculation", "source": "meter.json"}],
+  "analysis": {
+    "kind": "formula", "paths": ["electricity", "delivered"],
+    "equations": [{"label": "kWh per parcel", "expression": "x0 / x1"}]
+  }
+}
+```
+
+The offline compiler produces a stack program from the specification.
+With explicit model development the developer receives formulas and
+variable count, prior candidate and failed checks. Literal constants in
+expressions are visible to the developer. The worker accepts decimal
+constants, indexed variables and binary arithmetic only. No user source
+code runs. Tests are frozen before development. A separate rational
+evaluator checks synthetic data and approved project inputs. The approved
+procedure, source file and worker are pinned. A zero round budget allows
+verified project-local reuse. The survey-specific import and maturity
+commands do not transfer these arithmetic programs.
+
+| Analysis kind | What the factory supplies | Independent check |
+| --- | --- | --- |
+| formula | Up to eight named expressions over 32 bound numbers | Exact rational evaluation of the reviewed expression tree |
+| allocation | Uniform integer bounds, additive term and one linear budget, at most 100,000 combinations | Separate exact feasibility and minimum search |
+| spectrum | Evenly spaced data, integer Fourier grid, 1,999 shuffled maxima | Direct sine and cosine projections on the same permutations |
+| spatial | Inverse squared distance, strict threshold and leave-one-out absolute error | Separate weighted sums for all predictions |
+| sources | `source_audit@1` with `screen`, a list of IDs and verbatim excerpts in context | Checks unique passages, dates, locators and dependency order against the records |
+
+The planner supplies mappings and formulas. The numerical kernels are
+maintained code. An independent arithmetic check cannot establish that a
+formula answers the scientific question. The source audit assumes reviewed
+chronological order and citation labels. Human reviewers judge meaning and
+should withhold claims about missing records. Draft verification text can
+suggest additional checks beyond what the artifact contains. Report only
+checks actually performed.
 
 ## Try a restricted, offline calculation
 
