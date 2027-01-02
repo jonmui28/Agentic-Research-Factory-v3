@@ -1,0 +1,18 @@
+{
+  "applications": [
+    "Across all applicants to the six departments in 1973, by how many percentage points did the admission fractions differ between women and men? Give the result for women relative to men.",
+    "Treat each applicant equally across the six departments. How many more offers went to women per hundred female applicants than to men per hundred male applicants in 1973? A shortfall should be negative."
+  ],
+  "transport": [
+    "How did driver deaths per unit of recorded distance change from 1981 to 1984 in Great Britain? Compare corresponding months and give each month equal weight.",
+    "January counts as much as December. Relative to the distance travelled, how much higher were British driver fatalities in 1984 than in the corresponding months of 1981? Give a negative result for a drop."
+  ],
+  "light": [
+    "Does the draft catalogue's average of 299.8500 million metres per second agree with all 100 readings to within 0.0001 in those units? Give the actual value.",
+    "Our museum lists 299.8500 million metres a second as the centre of the 100 measurements. Is the catalogue entry accurate to 0.0001 under the supplied convention? Give the actual figure."
+  ],
+  "air": [
+    "Can I publish the reported average of 500 thousand passengers a month for the 1960 season, within 30 thousand? Two extracts use different windows and the editor has yet to choose one.",
+    "The airline's draft puts monthly traffic for the 1960 season at 500 thousand, with a margin of 30 thousand. Is this ready for release? There are two definitions of the season and neither has priority."
+  ]
+}

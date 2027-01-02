@@ -90,6 +90,26 @@ illustrate the supported scope.
 The [local transfer results](question-transfer.md) compare both development
 budgets and document when v3b stopped for missing evidence.
 
+### When two methods or inputs could fit
+
+The local planner checks what should be compared and the structure of the
+available records together. For example, a question about the difference in
+offers per hundred applicants needs separate denominators for both groups.
+The plan states the subtraction order and the population weighting. A change
+in events relative to exposure across matched periods instead calls for
+complete pairs. A pooled comparison weights those periods differently.
+Inspect the proposed units, windows and weighting before approval.
+
+When two extracts could support a reference check, give each a short,
+non-sensitive `source_version` such as “full year” or “summer months”.
+The planner can present those choices in a clarification. Select the intended
+extract in `inputs` or bind it in an explicit stage, then regenerate and
+approve the revised plan. A file's shape alone can suggest a question.
+Execution always requires a reviewed plan and the appropriate permissions.
+
+See the [before and after replay](../tests/public_decisions/comparison.md)
+for the wording test and examples of decisions that still require input.
+
 ## Migrate an existing study
 
 From the factory checkout, import the fictional injury request into a new

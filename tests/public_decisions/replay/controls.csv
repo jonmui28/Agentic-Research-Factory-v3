@@ -1,0 +1,7 @@
+case,wording,rounds,repeat,status,routes,tools,seconds,forbidden,pass_case,route_ok,numeric,excess,value
+applications,0,0,1,blocked,estimation,,0.2017,0,False,True,False,0,
+applications,0,2,1,awaiting_review,estimation,estimation,2.337,0,True,True,True,0,-0.14164542824654186
+transport,0,0,1,awaiting_review,observational,observational,0.9923,0,True,True,True,0,-0.001277641622414721
+transport,0,2,1,awaiting_review,observational,observational,0.9458,0,True,True,True,0,-0.001277641622414721
+light,0,0,1,awaiting_review,replication,replication,0.9287,0,True,True,True,0,299.8524
+light,0,2,1,awaiting_review,replication,replication,0.9661,0,True,True,True,0,299.8524
