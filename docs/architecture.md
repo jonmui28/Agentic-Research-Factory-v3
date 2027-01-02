@@ -5,6 +5,14 @@ next measurement is one possible decision within a larger research workflow.
 The [roadmap](../RESEARCH_SYSTEM_ROADMAP.md) tracks the transition from
 the current planner and campaign runner to the design below.
 
+## Testing a domain change
+
+The [independent transfer protocol](independent-transfer.md) assigns the
+question and evidence to an external project. The researcher controls
+scope and permissions. A separate reviewer checks the evidence and a second
+operator recomputes the result. The sealed grading key belongs to the
+external evaluator and stays outside all three roles.
+
 ## Target architecture
 
 | Layer | Owner | Responsibility | Examples |

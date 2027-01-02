@@ -106,6 +106,12 @@ and a separate museum project. The [breadth study](tests/breadth/rerun.md)
 reports model-assisted performance on known cases. Independently selected
 scientific problems are still needed to measure transfer.
 
+## Independent evaluation
+
+Use the [two-part experiment for issues 14 and 15](docs/independent-transfer.md)
+to test coverage on a new project and the researcher's ability to use the
+factory independently. Record the study freeze before releasing any cases.
+
 ## Release criteria
 
 Before evaluating the system, specify acceptable routes, required checks,

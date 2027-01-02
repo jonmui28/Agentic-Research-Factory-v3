@@ -17,6 +17,10 @@ The [acceptance guide](docs/roadmap-acceptance.md) covers protocol amendments,
 procedure registration, withdrawal and review. The [benchmark results](docs/roadmap-benchmark.md)
 include reference checks, operating limits and repeat timings.
 
+The [proposed independent evaluation for #14 and #15](docs/independent-transfer.md)
+specifies who selects the unseen projects, what constitutes a supported
+decision and how a second researcher can challenge and reproduce it.
+
 ## What works today
 
 - **Plan research.** Use `research-factory campaign plan --request requests/request.md`
