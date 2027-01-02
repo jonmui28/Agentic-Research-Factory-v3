@@ -1,8 +1,21 @@
-# Choose a research team from the question and goal
+# Plan the research before choosing a team
 
 Use the shared factory from a problem directory. The planner considers the
 researcher's question, context, constraints, available methods and project
-goal. Its job is to decide what expertise would change the next decision.
+goal. Its job is to identify the work needed to support a conclusion and
+decide what expertise would change the next decision.
+
+## Choose a planning path
+
+| Need | Command | What to inspect |
+| --- | --- | --- |
+| Advice from the built-in catalog | `campaign plan --skill-rounds 0` | Assignments, consultations and deferred work in `design.json` |
+| Map required steps and address gaps | `campaign plan --skill-rounds 3` | The proposed project in `project.md` and `project.json`, plus the review history in `design.json` |
+| Carry planning into a measurement design | `campaign design --plan-skills` | Intake, design and independent review in `design.json`. Add skill rounds for adaptive planning. |
+
+Run these subcommands with `research-factory` and a request or question.
+Planning can finish without measurements. None of these commands approves
+a campaign or establishes that the proposed methods work.
 
 ## Plan a project
 
@@ -47,7 +60,8 @@ For a single run through design and review, use `campaign design --plan-skills`
 with the same inputs. This runs planning again and supplies the plan and
 advice to intake. The designer and independent reviewer follow the existing
 workflow, including selection rules for projects with a selection goal.
-Plain `campaign design` retains its original call sequence. Use the standalone
+With skill rounds disabled, plain `campaign design` retains its original call
+sequence. Use the standalone
 plan for reviews and feasibility questions that require no measurement design.
 
 ## Let the factory close its own skill gaps
@@ -101,12 +115,23 @@ use up to 29 planning calls, plus any requested literature and design work.
    to the planner. The next round can add expertise or give a specialist a
    revised task. Earlier advice remains available. Duplicate tasks are skipped.
 4. Read `project.md` next to the structured `project.json` and design record.
-   `ready` means the design has
-   a proposed way to check every criterion. A researcher still needs to run
-   those tests and assess the evidence. Each unresolved check states the next
-   action. An external blocker, repeated schedule or exhausted budget stops
-   before design intake with exit code 2 and a partial project specification.
-   Invalid plans and failed calls return 1. The normal execution gates apply.
+   Each unresolved check states the next action. Use the project status
+   below to decide how to proceed.
+
+### Interpret the adaptive review
+
+| Project status | Meaning and next action |
+| --- | --- |
+| `ready` | The plan covers essential steps and proposes checks for every criterion. Run the checks and assess the evidence within the approved scope. |
+| `blocked` | An external dependency remains. Obtain the missing evidence, permission or researcher decision before revisiting the plan. |
+| `stalled` | The next round offered no new consultation. Inspect the unresolved gap and revise the inputs or method. |
+| `round_limit` | Review still requires changes at the round limit. Inspect the remaining checks before deciding whether another run is justified. |
+
+The last three outcomes leave a partial specification and stop before
+design intake with exit code 2. Invalid plans and failed calls return 1.
+The normal execution gates apply.
+
+### What the factory can learn today
 
 The full record keeps the initial profiles, proposals, consultations and
 reviews. Only a ready team can add reusable profiles to
@@ -118,6 +143,17 @@ At most 24 profiles fit per project. Historical literature runs use an isolated
 in-memory catalog to protect the cutoff. Each invocation retains its normal
 role lock and input digest. Skills are suggested methods and require empirical
 validation for the new project. They never edit factory source or install tools.
+
+For example, if a source table combines two outcomes, a local procedure
+could ask the advisor to check each requested comparison separately. To
+validate it, give it a table with one usable comparison and one pooled
+outcome. It should retain the usable result and mark the other unresolved.
+Saving that procedure alone provides no evidence that it passes this test.
+
+The [workflow runner](workflows.md) can bind reviewed route steps to
+executable stages and validate a narrow class of categorical eligibility
+rules on labelled examples. Other advisory profiles still require separate
+validation and review before implementation.
 
 ## Choosing skills
 
@@ -134,11 +170,10 @@ two milestones may instead require observational methods. An archive search
 can require dataset feasibility in either project. The project name never
 sets the team.
 
-To add an advisor, register its role in `ROLE_CONTRACTS` with the
-`specialist-input.v1` and `specialist-advice.v1` schemas. Add its versioned
-Markdown file to `agents/`. Write a first heading that states the decision
-the advisor can help with. The catalog reads that heading automatically.
-Roles with other contracts are available for subsequent recommendations.
+The four IDs above identify methods. Existing Markdown remains in the
+agent lock to preserve old plans. Each consultation records the general
+role and selected skill. See [extending workflows](workflows.md#extension-points)
+before adding a new agent.
 The factory checks role definitions against the active agent lock. A
 previously frozen campaign needs its original definitions for replay.
 Keep study definitions, comparison keys and data files in the problem workspace.

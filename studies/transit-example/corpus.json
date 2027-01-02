@@ -1,0 +1,29 @@
+{
+  "comparisons": [
+    "weekday",
+    "weekend"
+  ],
+  "documents": [
+    {
+      "url": "https://example.org/trips",
+      "title": "Fictional travel times",
+      "text": "Table 1. Weekday delays in minutes 8, 10, 12. Mean 10."
+    }
+  ],
+  "rows": [
+    {
+      "source": "https://example.org/trips",
+      "locator": "Table 1",
+      "cohort": "route-a",
+      "comparison": "weekday",
+      "population": "sample trips",
+      "window": "weekday",
+      "denominator": 3,
+      "estimate": 10,
+      "uncertainty": null,
+      "direct": true,
+      "verified": true,
+      "reason": "Reported separately."
+    }
+  ]
+}

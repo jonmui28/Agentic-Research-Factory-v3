@@ -335,5 +335,6 @@ def test_advice_reaches_intake_before_design(tmp_path, monkeypatch):
     assert record["request"]["context"] == ""
     assert record["review"] == review
     assert [t["role_id"] for t in record["invocations"]] == [
-        "research_planner", "evidence_synthesis", "research_intake", "experimental_designer", "plan_reviewer"
+        "research_planner", "project_specialist", "research_intake", "experimental_designer", "plan_reviewer"
     ]
+    assert record["invocations"][1]["skill_id"] == "evidence_synthesis"

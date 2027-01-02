@@ -3,19 +3,20 @@
 import json
 
 from .model_roles import load_role
-from .role_contracts import ROLE_CONTRACTS, ResearchPlan
+from .methods import CHECKS, advisory, consult
+from .role_contracts import AGENT_CONTRACTS, ResearchPlan
 
 
 def planning_catalog() -> dict:
     """Separate callable advisors from roles with their own workflow contracts."""
-    skills = []
+    skills = [{"role": name, "capability": advisory(name).purpose} for name in CHECKS]
     follow_up_roles = []
-    for name, schemas in ROLE_CONTRACTS.items():
-        if name in {"research_planner", "work_mapper", "team_planner", "project_specialist", "capability_reviewer"}:
+    for name in AGENT_CONTRACTS:
+        if name in {"research_planner", "work_mapper", "team_planner", "project_specialist", "capability_reviewer",
+                    "workflow_compiler", "capability_developer"}:
             continue
         heading = load_role(name).instructions.splitlines()[0].removeprefix("# ").strip()
-        catalog = skills if schemas == ("specialist-input.v1", "specialist-advice.v1") else follow_up_roles
-        catalog.append({"role": name, "capability": heading})
+        follow_up_roles.append({"role": name, "capability": heading})
     return {"skills": skills, "follow_up_roles": follow_up_roles}
 
 
@@ -50,7 +51,7 @@ def plan_research(record: dict, goal: str, run_role, save, *, rounds=0, library=
     save()
     for assignment in plan.assignments:
         payload = {**context, "assignment": assignment.model_dump(mode="json")}
-        advice[assignment.role] = run_role(assignment.role, payload)
+        advice[assignment.role] = consult(assignment.role, payload, run_role)
         save()
 
 

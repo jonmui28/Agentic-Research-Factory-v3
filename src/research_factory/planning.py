@@ -147,6 +147,8 @@ def draft_design(
 
     def run_role(role_id: str, payload: dict, iteration: int | None = None) -> dict:
         trace = {"iteration": iteration}
+        if role_id == "project_specialist":
+            trace["skill_id"] = payload["assignment"]["role"]
         if historical:
             trace["historical"] = True
         traces.append(trace)

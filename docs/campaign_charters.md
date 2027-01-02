@@ -23,10 +23,11 @@ Enable `authority.github_writes` before approval to publish the campaign
 summary and MLflow links to the configured problem repo. See
 [GitHub experiment records](experiment_tracking.md).
 
-Three decision policies are currently available:
+The runner accepts four decision policies.
 
 | Policy | Decision process | Use |
 | --- | --- | --- |
+| `fixed_schedule` | Evaluate `policy.schedule` in order, with one valid input set per authorized new measurement | Predetermined comparisons |
 | `random_search` | Seeded uniform exploration | Baseline and workflow check |
 | `gp_expected_improvement` | Gaussian process surrogate and expected improvement | Bounded numerical optimization |
 | `codex_exec` | Codex reads evidence and returns a structured measure or stop action | Evidence-based judgment within approved bounds |

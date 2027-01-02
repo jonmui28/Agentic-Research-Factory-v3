@@ -1,0 +1,135 @@
+{
+  "planning_input": {
+    "request": {
+      "question": "Which studies apply?",
+      "context": "",
+      "constraints": []
+    },
+    "goal": "Which studies apply?",
+    "available_methods": [],
+    "literature": null,
+    "skills": [
+      {
+        "role": "evidence_synthesis",
+        "capability": "Design a reproducible evidence review and assess comparability across studies"
+      },
+      {
+        "role": "dataset_feasibility",
+        "capability": "Determine whether existing datasets can answer the question under access and linkage constraints"
+      },
+      {
+        "role": "observational_methods",
+        "capability": "Define observational contrasts, time at risk, confounding and measurement error"
+      },
+      {
+        "role": "policy_replay",
+        "capability": "Design matched-budget offline comparisons of sequential decision policies"
+      }
+    ],
+    "follow_up_roles": [
+      {
+        "role": "adaptive_planner",
+        "capability": "Adaptive experimental planner"
+      },
+      {
+        "role": "research_intake",
+        "capability": "Research intake agent"
+      },
+      {
+        "role": "literature_researcher",
+        "capability": "Literature researcher agent"
+      },
+      {
+        "role": "experimental_designer",
+        "capability": "Experimental designer agent"
+      },
+      {
+        "role": "selection_designer",
+        "capability": "Selection designer"
+      },
+      {
+        "role": "selection_reviewer",
+        "capability": "Selection reviewer"
+      },
+      {
+        "role": "plan_reviewer",
+        "capability": "Plan reviewer agent"
+      },
+      {
+        "role": "measurement_integrator",
+        "capability": "Measurement integrator"
+      },
+      {
+        "role": "results_analyst",
+        "capability": "Results analyst agent"
+      },
+      {
+        "role": "results_analysis_reviewer",
+        "capability": "Independent results analysis reviewer"
+      },
+      {
+        "role": "forecast_reviewer",
+        "capability": "Independent reviewer of proposed forecast revisions"
+      },
+      {
+        "role": "repair_referee",
+        "capability": "Independent measurement repair referee"
+      },
+      {
+        "role": "next_step_proposer",
+        "capability": "Next experiment proposer agent"
+      },
+      {
+        "role": "project_summarizer",
+        "capability": "Project summarizer"
+      },
+      {
+        "role": "scientific_check_reviewer",
+        "capability": "Scientific check reviewer"
+      },
+      {
+        "role": "scientific_check_calculator",
+        "capability": "Independent scientific calculation"
+      }
+    ]
+  },
+  "research_plan": {
+    "objective": "Decide which comparisons the evidence can support.",
+    "assignments": [
+      {
+        "role": "evidence_synthesis",
+        "rationale": "A missing comparator would change the answer.",
+        "task": "Identify the reference group and comparability checks."
+      }
+    ],
+    "follow_up": [
+      {
+        "role": "plan_reviewer",
+        "rationale": "Check the protocol.",
+        "task": "Assess feasibility once a design is available."
+      }
+    ],
+    "deferred": [
+      "Reanalysis awaits eligible data."
+    ],
+    "open_questions": [
+      "What independent observations are available?"
+    ],
+    "next_step": "Verify the denominator."
+  },
+  "specialist_advice": {
+    "evidence_synthesis": {
+      "recommendations": [
+        "Check shared participants."
+      ],
+      "required_evidence": [
+        "Group IDs"
+      ],
+      "limitations": [
+        "Unknown overlap."
+      ]
+    }
+  },
+  "execution_authorized": false,
+  "status": "planned"
+}

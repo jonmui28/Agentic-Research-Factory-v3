@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "revision": "demo-1",
+  "author": "Example analyst",
+  "question": "Does the supplied evidence include a separate weekday estimate?",
+  "goal": "Decide if a weekday mean can be checked.",
+  "protocol": "exploratory",
+  "restricted": true,
+  "allow": [
+    "screen",
+    "statistics"
+  ],
+  "budget": 2,
+  "stages": [
+    {
+      "mode": "evidence",
+      "source": "corpus.json"
+    },
+    {
+      "mode": "replication",
+      "source": "reference.json",
+      "after": [
+        "evidence"
+      ],
+      "requires_direct": "weekday"
+    }
+  ]
+}

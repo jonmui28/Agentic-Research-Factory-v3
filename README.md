@@ -1,25 +1,72 @@
-# Agentic Research Factory v3
+# Agentic Research Factory · v3b
 
-Start with [research planning](docs/research_planner.md) to choose specialists
-based on a question, scientific goal and available evidence. Run
-`research-factory campaign plan --request requests/request.md` for an advisory
-plan or add `--plan-skills` to `campaign design` for a reviewed design.
-Use `--skill-rounds 3` to let the planner add project specialists, address
-review findings and produce a project with deliverables and acceptance tests.
+**The goal of v3b is to help a researcher decide how to investigate an
+unfamiliar problem and carry approved work through to a defensible answer.**
+Start with the question, the decision it should inform, available evidence
+and constraints. The factory should identify essential steps, explain when
+optional work would help, select or develop suitable methods, and show what
+the evidence supports. Identifying why a question remains unanswered is a
+valid outcome.
 
-Reusable, approval gated orchestration for sequential research measurements.
-The factory owns charter validation, decisions, execution control, a local
-event ledger, and MLflow tracking. Each research problem has an independent
-Git repository with a goal, input and observation definitions, a measurement
-script, and optional initial data. The active campaign path has no
-problem-specific Python plugin or campaign design.
+One factory should serve independent projects across disciplines. A materials
+search might need another measurement. An injury review might need to check
+whether two papers describe the same cohort before counting the evidence.
+Those decisions call for different workflows within the same system.
 
-## Start a problem
+## What works today
 
-Install v3 in its own Python environment:
+- **Plan research.** Use `research-factory campaign plan --request requests/request.md`
+  from a project. Add `--skill-rounds 3` to map the work before selecting
+  advisors, propose missing procedures and review coverage of essential steps.
+  The default uses the fixed catalog unless the project enables skill rounds.
+- **Review a design.** Use `campaign design --plan-skills` to run planning
+  and pass advice into intake, design and independent review. A ready plan
+  describes checks to perform. It grants no execution authority.
+- **Run approved measurements.** Schema 2 campaigns support fixed schedules
+  and adaptive decisions, with a local evidence ledger and MLflow tracking.
+  The researcher must prepare and approve a charter before execution.
+
+- **Compose research workflows.** Use `research-factory workflow plan`
+  in a project with `research.json`. The new runner supports seven bounded
+  modes, independent review records and approval tied to the plan digest.
+  Start with the [offline example and migration guide](docs/workflows.md).
+  The [benchmark](docs/workflow-benchmark.md) measures execution on small
+  fixtures. Broader scientific transfer still needs validation.
+- **Develop and verify procedures.** `workflow discover` drafts typed
+  requirements and competing experimental predictions. The
+  [capability guide](docs/capabilities.md) explains how to develop a
+  bounded numerical procedure, independently check its results and
+  reuse it in another project after review.
+
+See the [research overview](docs/agentic-research-factory-overview.md),
+[four-layer architecture](docs/architecture.md) and
+[v3b roadmap and release criteria](RESEARCH_SYSTEM_ROADMAP.md).
+
+## Start with a question
+
+Install the checkout in its own Python environment. From the factory root,
+try the [injury review example](studies/maturity-injury/README.md) with a
+budget of zero measurements. This invokes model roles and writes a plan.
 
 ```powershell
 python -m pip install -e .
+research-factory campaign plan `
+  --request studies/maturity-injury/request.json `
+  --project-dir studies/maturity-injury `
+  --goal "Identify which comparisons the evidence can answer and what is missing" `
+  --max-measurements 0 --skill-rounds 3
+```
+
+Read `project.md` in the resulting design directory to see the proposed
+steps, unresolved checks and next action. The [planner guide](docs/research_planner.md)
+explains the review outcomes, model call limits and project-local skills.
+
+## Start a measurement project
+
+For a project that needs measurements, scaffold a separate repository.
+Set `$researchWorkspace` to the parent directory for the project first.
+
+```powershell
 research-factory init-problem P3 `
   --visibility private `
   --parent-dir $researchWorkspace `
@@ -101,8 +148,9 @@ response, result, and MLflow run. `--max-steps` bounds one invocation;
 the charter bounds the whole campaign. P0 and P1 have separate draft generic
 charters in their own repositories. They have not been approved or run.
 
-The decision policy can be seeded random search, Gaussian process expected
-improvement, or Codex using a structured decision response. A project's
+The decision policy can follow a fixed schedule, use seeded random search,
+maximize Gaussian process expected improvement, or request a structured
+decision from Codex. A project's
 measurement script defines how to evaluate each point. The
 [charter guide](docs/campaign_charters.md) explains the policy options
 and evidence records.

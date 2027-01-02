@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 
 from pydantic import model_validator, BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_validator
 
+from .capability_contracts import Blueprint, CompilerInput, Development, Program
+
 
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
@@ -754,6 +756,10 @@ class ProjectAuditInput(PlanningContext):
 
 
 SCHEMAS: dict[str, type[Contract]] = {
+    "workflow-context.v1": CompilerInput,
+    "workflow-blueprint.v1": Blueprint,
+    "development-input.v1": Development,
+    "numerical-program.v1": Program,
     "research-context.v1": PlanningContext,
     "research-route.v1": ResearchRoute,
     "team-input.v2": TeamInput,
@@ -805,16 +811,19 @@ SCHEMAS: dict[str, type[Contract]] = {
     "scientific-calculation-output.v1": ScientificCalculationOutput,
 }
 
-ROLE_CONTRACTS = {
+LEGACY_METHOD_CONTRACTS = {
+    name: ("specialist-input.v1", "specialist-advice.v1")
+    for name in ("evidence_synthesis", "dataset_feasibility", "observational_methods", "policy_replay")
+}
+
+AGENT_CONTRACTS = {
+    "workflow_compiler": ("workflow-context.v1", "workflow-blueprint.v1"),
+    "capability_developer": ("development-input.v1", "numerical-program.v1"),
     "work_mapper": ("research-context.v1", "research-route.v1"),
     "team_planner": ("team-input.v2", "team-proposal.v1"),
     "project_specialist": ("local-consultation.v1", "specialist-advice.v1"),
     "capability_reviewer": ("project-audit-input.v2", "project-assessment.v2"),
     "research_planner": ("planner-input.v1", "research-plan.v1"),
-    "evidence_synthesis": ("specialist-input.v1", "specialist-advice.v1"),
-    "dataset_feasibility": ("specialist-input.v1", "specialist-advice.v1"),
-    "observational_methods": ("specialist-input.v1", "specialist-advice.v1"),
-    "policy_replay": ("specialist-input.v1", "specialist-advice.v1"),
     "adaptive_planner": ("adaptive-input.v1", "adaptive-decision.v2"),
     "research_intake": ("research-request.v1", "research-brief.v1"),
     "literature_researcher": ("literature-request.v2", "literature-review.v1"),
@@ -832,3 +841,6 @@ ROLE_CONTRACTS = {
     "scientific_check_reviewer": ("scientific-check-input.v1", "scientific-check-draft.v2"),
     "scientific_check_calculator": ("scientific-calculation-input.v1", "scientific-calculation-output.v1"),
 }
+
+# Historical snapshots pin all original Markdown and wire schemas.
+ROLE_CONTRACTS = {**AGENT_CONTRACTS, **LEGACY_METHOD_CONTRACTS}

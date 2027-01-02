@@ -1,0 +1,9 @@
+{
+  "target": 10,
+  "tolerance": 0.001,
+  "observations": [
+    8,
+    10,
+    12
+  ]
+}

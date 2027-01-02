@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from .research_planner import validate_roles
+from .methods import CHECKS, consult
 from .role_contracts import ProjectAssessment, ResearchRoute, SkillProfile, TeamProposal
 
 MAX_ROUNDS = 4
@@ -96,7 +97,8 @@ def project_summary(record: dict) -> str:
             lines.extend(["", "**Requires steps** · " + ", ".join(map(str, need["prerequisites"]))])
     lines.extend(["", "## Work packages"])
     for index, step in enumerate(project["work_packages"], 1):
-        lines.extend(["", f"### {index}. {step['owner']}", "",
+        method = f" · {step['method']}" if "method" in step else ""
+        lines.extend(["", f"### {index}. {step['owner']}{method}", "",
                       "**Research steps** · " + ", ".join(map(str, step["steps"])), "", step["deliverable"], "",
                       "**Inputs**", "", *("- " + item for item in step["inputs"]), "",
                       step["procedure"], "", "**Acceptance test**", "", step["acceptance_test"]])
@@ -177,7 +179,7 @@ def refine_team(record: dict, context: dict, catalog: dict, run_role, save, roun
             if role_id in profiles:
                 payload["profile"] = profiles[role_id]
                 role_id = "project_specialist"
-            response = run_role(role_id, payload, number)
+            response = consult(role_id, payload, run_role, number)
             consultations.append({"assignment": task, "advice": response})
             advice[assignment.role] = response
             save()
@@ -189,12 +191,19 @@ def refine_team(record: dict, context: dict, catalog: dict, run_role, save, roun
         review = ProjectAssessment.model_validate(previous)
         owners = set(advice) | {a.role for a in plan.follow_up}
         status = assess(review, criteria, owners, route)
+        packages = []
+        for package in review.work_packages:
+            item = package.model_dump()
+            if package.owner in CHECKS or package.owner in profiles:
+                item.update(owner="experimental_designer", method=package.owner)
+            packages.append(item)
         if status == "revise" and number == rounds:
             status = "round_limit"
         entry.update(status=status, review=previous)
         record["project"] = {
             "status": status, "goal": context["goal"], "request": context["request"],
             "route": record["route"], "criteria": criteria, **previous, "follow_up": result["plan"]["follow_up"],
+            "work_packages": packages,
             "specialists": sorted(advice), "profiles": in_use, "consultations": consultations,
             "open_questions": result["plan"]["open_questions"], "deferred": result["plan"]["deferred"],
             "next_step": result["plan"]["next_step"],
