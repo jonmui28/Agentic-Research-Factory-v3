@@ -109,9 +109,11 @@ class Project(Contract):
                 and not re.search(r"fixed|predefined|predetermined", text)):
             modes.remove("fixed")
         if root is not None and not set(modes).intersection({"fixed", "adaptive"}):
-            from .question_routing import infer
+            from .question_routing import check_scope, infer
             if len(modes) != 1 or modes[0] not in self.inputs or self.examples or len(self.inputs) > 1:
                 return infer(root, self, text, modes)
+            # A mode-named input is a binding, not consent to a different objective.
+            check_scope(text)
         if len(modes) != 1:
             raise ValueError(f"Clarify the comparison and choose explicit stages. Candidate modes {modes}.")
         mode, = modes
