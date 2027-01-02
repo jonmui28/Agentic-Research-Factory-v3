@@ -33,7 +33,7 @@ research-factory workflow run --digest $key
 Get-Content "runs/_workflows/$key/evidence.json"
 Get-Content "runs/_workflows/$key/replication.json"
 $evidence = Read-Host "Checked evidence_digest from the completed run"
-research-factory workflow review --digest $key --evidence-digest $evidence --reviewer $reviewer --verdict accept --note "Weekday mean reproduced. No weekend evidence."
+research-factory workflow review --digest $key --evidence-digest $evidence --reviewer $reviewer --verdict accept --note "Checked"
 ```
 
 Expect one direct cohort for weekday, insufficient evidence for weekend,
@@ -41,6 +41,54 @@ and a recomputed mean of 10. Read the numbered Markdown report and JSON
 review history under `reviews/`. Use `revise` or `reject` to withhold
 conclusions. A blocked run needs remediation. Reviewers can record their
 objections even when a run is incomplete.
+
+## Verify the review
+
+For an acceptance, read the artifacts and use `--note "Checked"` with the
+exact plan and evidence digests. The run returns a `findings` array. Save that
+array as JSON and pass `--findings checked.json` to compare an independently
+checked copy. The comparison covers the entire array, including the order of
+comparisons, file digests, values, intervals, units and periods when supplied.
+Omitting the file attests the values derived from the receipt-checked results.
+v3b writes those values into the numbered JSON review. Keep the evidence digest
+with the decision. For objections use `revise` or `reject` with an explanation.
+Acceptance uses controlled acknowledgements. A prose conclusion in
+an older acceptance command now requires revision to this format.
+
+For paired rates, v3b subtracts the rate in the declared before window from
+the rate in the after window. An interval spanning zero leaves direction
+unresolved. When exposure
+is absent, the report requests complete pairs. A descriptive comparison
+cannot support a causal conclusion. Check the decision, scientific scope
+and source interpretation separately.
+
+## Start from a decision and local records
+
+Supply the question, goal, constraints, permitted operations and project
+files under neutral input keys. For example, supply readings with observations,
+a target and a tolerance and ask whether the reported average is accurate.
+`workflow plan` checks for a supported objective and one compatible local
+JSON source. The plan names each owner, skill, operation, cost and check.
+Review the proposed method and the exact files before approval.
+
+For a conditional calculation, ask to verify the mean only if the reports
+directly cover one specified comparison. Supply a separate record collection
+and numerical dataset. The coverage decision controls whether the numerical
+tool runs. For eligibility questions with a single requested comparison, set
+`examples` to the independently labelled file described below. For a two-group
+survey, supply the sampling design and group totals. With local development
+enabled the planner can test a missing estimator against reference cases.
+Each new method requires project approval. A zero development budget still
+allows previously approved skills that pass the current checks.
+
+The offline planner recognizes a bounded set of English objectives and
+typed local files. Ambiguous bindings, missing designs and unsupported
+dependencies require clarification. Explicit stages and reviewed plans
+retain their original bindings. The [decision tests](../tests/test_plain_questions.py)
+illustrate the supported scope.
+
+The [local transfer results](question-transfer.md) compare both development
+budgets and document when v3b stopped for missing evidence.
 
 ## Migrate an existing study
 
@@ -151,8 +199,10 @@ provide a string-valued `attributes` mapping. Example labels follow.
 }
 ```
 
-The learner first checks reviewed local rules, then tries conjunctions of
-equalities shared by positive training cases in the supplied field order.
+The learner first checks approved local rules. It can combine categorical
+conditions in the declared field order. A field can admit up to eight
+observed positive categories. Missing fields and unseen categories fail the
+filter. Candidate selection uses training records alone.
 It stops after the first independent validation failure or the round limit.
 A rule may exclude rows only. Use non-sensitive categories, separate groups
 and independently labelled counterexamples. Review the proposed rule and

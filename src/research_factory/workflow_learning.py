@@ -22,7 +22,14 @@ class Challenge(Contract):
 
 
 def accepts(rule, attributes):
-    return all(attributes.get(k) == v for k, v in rule.items())
+    for field, expected in rule.items():
+        value = attributes.get(field)
+        if isinstance(expected, list):
+            if value not in expected:
+                return False
+        elif value != expected:
+            return False
+    return True
 
 
 def correct(rule, examples):
@@ -49,14 +56,17 @@ def learn(challenge, rounds, library):
         if len(attempts) == rounds:
             break
         values = {r.get(field) for r in positives}
-        if len(values) != 1 or None in values:
+        # Bound categorical alternatives by the supplied positive cases. Never
+        # use the independent checks to choose additional values or fields.
+        if None in values or len(values) > 8:
             continue
-        rule[field] = values.pop()
+        rule[field] = values.pop() if len(values) == 1 else sorted(values)
         passed = correct(rule, challenge.training)
         attempts.append({"fields": list(rule), "status": "candidate" if passed else "counterexample"})
         if passed:
             if not correct(rule, challenge.validation):
                 attempts[-1]["status"] = "failed independent check"
                 break
-            return {"purpose": challenge.purpose, "rule": rule, "version": 1}, attempts
+            version = 2 if any(isinstance(v, list) for v in rule.values()) else 1
+            return {"purpose": challenge.purpose, "rule": rule, "version": version}, attempts
     return None, attempts

@@ -100,7 +100,7 @@ class Project(Contract):
             raise ValueError("Use either structured requirements or explicit stages.")
         return self
 
-    def route(self):
+    def route(self, root=None):
         if self.stages:
             return self.stages
         text = f"{self.question} {self.goal}".lower()
@@ -108,6 +108,10 @@ class Project(Contract):
         if ("adaptive" in modes and "fixed" in modes and "benchmark" in text
                 and not re.search(r"fixed|predefined|predetermined", text)):
             modes.remove("fixed")
+        if root is not None and not set(modes).intersection({"fixed", "adaptive"}):
+            from .question_routing import infer
+            if len(modes) != 1 or modes[0] not in self.inputs or self.examples or len(self.inputs) > 1:
+                return infer(root, self, text, modes)
         if len(modes) != 1:
             raise ValueError(f"Clarify the comparison and choose explicit stages. Candidate modes {modes}.")
         mode, = modes

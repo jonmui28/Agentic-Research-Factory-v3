@@ -33,15 +33,12 @@ def handle(args):
                                     goal=project.goal, skill_rounds=args.rounds)
         return {"status": design["status"], "record": str(path)}
     if action == "plan":
-        project = load(root)
-        if not (args.blueprint or project.stages or project.requirements or project.plan):
-            try:
-                project.route()
-            except ValueError as exc:
-                if str(exc).startswith("Clarify"):
-                    return {"status":"needs_clarification", "question":str(exc), "execution_authorized":False}
-                raise
-        return workflow.propose(root, blueprint=args.blueprint, model=args.model_developer, partial=args.partial)
+        try:
+            return workflow.propose(root, blueprint=args.blueprint, model=args.model_developer, partial=args.partial)
+        except ValueError as exc:
+            if str(exc).startswith("Clarify"):
+                return {"status": "needs_clarification", "question": str(exc), "execution_authorized": False}
+            raise
     if action == "decide":
         return workflow.decide(root, args.digest, args.reviewer, args.decision, args.note)
     if action == "approve":
@@ -49,7 +46,13 @@ def handle(args):
     if action == "run":
         return workflow.run(root, args.digest, args.limit)
     if action == "review":
-        return workflow.review(root, args.digest, args.reviewer, args.verdict, args.note, args.evidence_digest)
+        findings = {}
+        if args.findings is not None:
+            findings["findings"] = json.loads(args.findings.read_bytes())
+            if not isinstance(findings["findings"], list):
+                raise ValueError("Expected the findings array returned by workflow run.")
+        return workflow.review(root, args.digest, args.reviewer, args.verdict, args.note,
+                               args.evidence_digest, **findings)
     raise ValueError("Unknown workflow action.")
 
 
@@ -111,6 +114,8 @@ def add_parser(commands):
         if name == "run":
             sub.add_argument("--limit", type=int, default=6)
         if name == "review":
+            sub.add_argument("--findings", type=Path, help="Check a JSON copy of run's findings array on acceptance. "
+                             "Use --note Checked to attest the verified results.")
             sub.add_argument("--verdict", required=True, choices=("accept", "revise", "reject"))
             sub.add_argument("--evidence-digest", required=True)
         sub.set_defaults(handler=execute)

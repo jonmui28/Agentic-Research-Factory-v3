@@ -15,6 +15,7 @@ from .research_project import MODES, Stage, digest, inside, load, write_new
 from .role_contracts import ResearchRoute
 from .workflow_learning import Challenge, learn, accepts
 from .workflow_science import SCHEMAS
+from .workflow_findings import check_acceptance, derive
 from . import analysis_tools, formula_skills
 
 
@@ -29,7 +30,7 @@ def _library(root):
 
 def _route(root, project):
     if not project.plan:
-        stages = project.route()
+        stages = project.route(root)
         if any(s.route_steps for s in stages):
             raise ValueError("A route binding requires a reviewed project.json.")
         return stages, None
@@ -503,6 +504,9 @@ def _check_claim(result, claim, source):
     if type(value) not in (int, float) or not math.isfinite(value):
         value = None
     ok = value is not None and abs(value - claim.value) <= claim.tolerance
+    # A wide tolerance cannot authorize reversing the sign of a contrast.
+    if value is not None and ("difference" in claim.field or "deviation" in claim.field):
+        ok = ok and (value > 0) == (claim.value > 0) and (value < 0) == (claim.value < 0)
     return {**claim.model_dump(), "computed": value, "source_sha256": source,
             "status": "verified" if ok else "rejected"}
 
@@ -574,12 +578,13 @@ def run(root, key, limit=6):
         status = "awaiting_review" if len(results) == len(steps) else "paused"
         if any(r.get("status") == "blocked" for r in results.values()):
             status = "blocked"
-        return {"status": status, "results": list(results), "evidence_digest": digest(results)}
+        return {"status": status, "results": list(results), "evidence_digest": digest(results),
+                "findings": derive(results)}
     finally:
         lock.unlink()
 
 
-def review(root, key, reviewer, verdict, note, evidence_digest):
+def review(root, key, reviewer, verdict, note, evidence_digest, *, findings=None):
     folder, plan, steps, project = _verified(root, key)
     _check_approval(folder, key, project)
     _identity(reviewer, project.author)
@@ -599,13 +604,19 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
     if verdict == "accept" and any(r.get("status") == "discrepancy" for r in results.values()):
         raise ValueError("Resolve the replication discrepancy before acceptance.")
     history = inside(folder, "reviews")
-    history.mkdir(exist_ok=True)
     n = len(list(history.glob("*.json"))) + 1
     if verdict == "accept" and n > 1:
         last = json.loads(inside(history, f"{n-1}.json").read_bytes())
         if last["verdict"] != "accept":
             raise ValueError("Unresolved disagreement. Submit a revised plan before acceptance.")
+    verified = derive(results)
+    if verdict == "accept":
+        check_acceptance(note, verified, findings)
+    elif findings is not None:
+        raise ValueError("Supply findings only when accepting evidence.")
+    history.mkdir(exist_ok=True)
     record = dict(verdict=verdict, reviewer=reviewer, note=note, evidence_digest=evidence_digest,
+                  findings=verified if verdict == "accept" else [],
                   at=datetime.now(timezone.utc).isoformat())
     write_new(inside(history, f"{n}.json"), record)
     lines = ["# Research review", "", plan["question"], "", f"Decision · {project.goal}",
@@ -631,7 +642,7 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
         if mode in compiler.CUSTOM:
             lines.extend(["", "```json", json.dumps(result, indent=2, sort_keys=True), "```"])
         for check in result.get("numeric_checks", []):
-            lines.append(f"- {check['status']} · {check['field']} claimed {check['value']}, computed {check['computed']}")
+            lines.append(f"- {check['status']} · {check['field']} computed {check['computed']}")
         if mode == "estimation":
             a, b = result["groups"]
             delta = result["difference"]
@@ -645,11 +656,14 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
                 lines.append(f"  - Direct cohorts {item['direct_cohorts']}, indirect cohorts {item['indirect_cohorts']}")
                 for row in item["evidence"]:
                     lines.append(f"  - {row['source']} · {row['locator']} · {row['reason']}")
-            if item.get("status") == "estimated":
-                lines.append(f"  - Direction · {item['direction']}, omission range {item['leave_one_out_range']}, "
+            if mode == "observational" and item.get("status") == "estimated":
+                finding = next(f for f in verified if f["mode"] == mode and f.get("direction")
+                               and f["field"][1] == label)
+                lines.append(f"  - Direction · {finding['direction']}, omission range {item['leave_one_out_range']}, "
                              f"exposure-weighted difference {item['sensitivity']['pooled_difference']:.5g}")
-                lines.append(f"  - Mean paired difference {item['difference']:.5g} per {result['unit']}, "
-                             f"95% interval {item['ci95']}, {item['pairs']} pairs, "
+                lines.append(f"  - Mean paired difference {finding['value']} per {finding['unit']} "
+                             f"({finding['after']} minus {finding['before']}), "
+                             f"95% interval {finding['ci95']}, {item['pairs']} pairs, "
                              f"{item['excluded_units']} excluded units")
             lines.append(f"  - {item['next_action']}")
         if "status" in result:
@@ -670,8 +684,6 @@ def review(root, key, reviewer, verdict, note, evidence_digest):
             lines.append(f"- {result['next_action']}")
         lines.extend("- " + limitation for limitation in result.get("limitations", []))
     lines += ["", "## Review history"]
-    if n > 1:
-        lines.append("Earlier objections remain on record. Check the discussion before relying on any finding.")
     if n > 1:
         lines.append("Earlier objections remain on record. Reconcile them explicitly before relying on findings.")
     for i in range(1, n+1):
